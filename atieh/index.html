@@ -293,6 +293,7 @@
         // derived from the answer to the question at the door. Nothing here knows
         // the answer, or what is inside.
         const SECRET_URL = "secret.bin";
+        const PATCH_URL = "patch.bin";
         const SALT = "neurorj-atieh-pbkdf2-v1";
         const ITERATIONS = 300000;
         const KEY_STORE = "atieh-key";
@@ -501,11 +502,41 @@
           );
         }
 
-        async function openSecret(key) {
-          const buf = new Uint8Array(await fetchSecret());
+        let patchBuf = null, patchTried = false;
+        async function fetchPatch() {
+          if (!patchTried) {
+            patchTried = true;
+            try {
+              const r = await fetch(PATCH_URL, { cache: "no-cache" });
+              if (r.ok) patchBuf = await r.arrayBuffer();
+            } catch (e) { /* optional */ }
+          }
+          return patchBuf;
+        }
+
+        async function unseal(key, data) {
+          const buf = new Uint8Array(data);
           if (buf.length < 17 || String.fromCharCode(buf[0], buf[1], buf[2], buf[3]) !== "ATH1") throw new Error("format");
           const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(4, 16) }, key, buf.slice(16));
           return JSON.parse(new TextDecoder().decode(plain));
+        }
+
+        const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+        function merge(into, from) {
+          for (const k of Object.keys(from)) {
+            if (isObj(from[k]) && isObj(into[k])) merge(into[k], from[k]);
+            else into[k] = from[k];
+          }
+          return into;
+        }
+
+        async function openSecret(key) {
+          const [secret, patch] = await Promise.all([fetchSecret(), fetchPatch()]);
+          const p = await unseal(key, secret);
+          if (patch) {
+            try { merge(p, await unseal(key, patch)); } catch (e) { console.error(e); }
+          }
+          return p;
         }
 
         async function rememberKey(key) {

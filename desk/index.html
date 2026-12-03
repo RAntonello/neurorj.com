@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#070a1c" />
+    <title>Desk</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg0: #070a1c;
+        --bg1: #120f30;
+        --text: #f6f3f8;
+        --muted: rgba(246, 243, 248, 0.62);
+        --faint: rgba(246, 243, 248, 0.4);
+        --line: rgba(255, 255, 255, 0.12);
+        --card: rgba(255, 255, 255, 0.045);
+        --rose: #ff8fa3;
+        --sky: #7cc4ff;
+        --ok: #9be7b5;
+        --serif: "Cormorant Garamond", Georgia, serif;
+        --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        font-family: var(--sans);
+        color: var(--text);
+        background: radial-gradient(1200px 700px at 20% -10%, var(--bg1), transparent 60%), var(--bg0);
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        padding: 24px 16px;
+      }
+      .card {
+        width: min(560px, 100%);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 30px 30px 26px;
+        backdrop-filter: blur(6px);
+      }
+      h1 {
+        font-family: var(--serif);
+        font-weight: 500;
+        font-size: 30px;
+        margin: 0 0 6px;
+        letter-spacing: 0.01em;
+      }
+      .sub { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+      label { display: block; font-size: 12.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); margin: 18px 0 8px; }
+      label:first-of-type { margin-top: 0; }
+      input {
+        width: 100%;
+        font: inherit;
+        font-size: 16px;
+        color: var(--text);
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 11px 13px;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+      input:focus { border-color: var(--sky); }
+      input[type="datetime-local"] { font-variant-numeric: tabular-nums; }
+      .row { display: flex; gap: 10px; align-items: center; }
+      .row input { flex: 1; }
+      button {
+        font: inherit;
+        font-weight: 600;
+        font-size: 14px;
+        color: var(--bg0);
+        background: var(--rose);
+        border: 0;
+        border-radius: 10px;
+        padding: 11px 18px;
+        cursor: pointer;
+        transition: transform 0.15s, opacity 0.2s;
+      }
+      button:hover { transform: translateY(-1px); }
+      button:disabled { opacity: 0.5; cursor: default; transform: none; }
+      button.quiet { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+      .actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 26px; flex-wrap: wrap; }
+      .msg { min-height: 1.4em; margin: 16px 0 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+      .msg.bad { color: var(--rose); }
+      .msg.good { color: var(--ok); }
+      .hint { font-size: 13px; color: var(--faint); line-height: 1.55; margin: 8px 0 0; }
+      .hint a { color: var(--sky); }
+      .now { font-size: 13px; color: var(--faint); margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+      .link { background: none; border: 0; color: var(--faint); font-size: 13px; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+      .link:hover { color: var(--muted); transform: none; }
+      .hidden { display: none !important; }
+      .shake { animation: shake 0.4s; }
+      @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <!-- gate -->
+      <form id="gate" autocomplete="off">
+        <h1>Desk</h1>
+        <p class="sub">Enter the code.</p>
+        <div class="row">
+          <input id="gate-in" type="password" inputmode="numeric" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Code" />
+          <button type="submit">Open</button>
+        </div>
+        <p class="msg" id="gate-msg" aria-live="polite"></p>
+      </form>
+
+      <!-- first-time setup -->
+      <form id="setup" class="hidden" autocomplete="off">
+        <h1>Set up this device</h1>
+        <p class="sub">Stored only in this browser, locked with your code.</p>
+        <label for="tok">GitHub token</label>
+        <input id="tok" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" />
+        <p class="hint">
+          A fine-grained token for this one repository with <em>Contents: read and write</em>.
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create one</a>.
+        </p>
+        <div id="pw-wrap">
+          <label for="pw">Page password</label>
+          <input id="pw" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" />
+          <p class="hint">The password that opens the page itself.</p>
+        </div>
+        <div class="actions">
+          <span></span>
+          <button type="submit">Save</button>
+        </div>
+        <p class="msg" id="setup-msg" aria-live="polite"></p>
+      </form>
+
+      <!-- editor -->
+      <form id="editor" class="hidden" autocomplete="off">
+        <h1>Dates</h1>
+        <p class="sub">Local time, as it will read on the page.</p>
+        <div id="fields"></div>
+        <div class="actions">
+          <button type="button" class="link" id="forget">Forget this device</button>
+          <button type="submit" id="save">Publish</button>
+        </div>
+        <p class="msg" id="editor-msg" aria-live="polite"></p>
+      </form>
+    </main>
+
+    <script>
+      "use strict";
+      const REPO = "RAntonello/neurorj.com";
+      const BRANCH = "main";
+      const FILE = "atieh/patch.bin";
+      const AUTHOR = { name: "RAntonello", email: "rjantonello@aol.com" };
+      const SITE_SECRET = "../atieh/secret.bin";
+      const SITE_PATCH = "../atieh/patch.bin";
+      const EDITABLE = ["nextSeen", "lastSeen"];
+
+      // gate: PBKDF2 of the code is compared with this; the same code locks the vault below
+      const VERIFIER = "7db2840ad2489f84ef6c165b004b593384f26eb75a779babdaab6cdc2b36af4b";
+      const V_SALT = "neurorj-desk-v1";
+      const V_ITER = 310000;
+      const VAULT_SALT = "neurorj-desk-vault-v1";
+      const VAULT_STORE = "desk-vault";
+
+      // the page's own key derivation (identical to atieh/index.html)
+      const PAGE_SALT = "neurorj-atieh-pbkdf2-v1";
+      const PAGE_ITER = 300000;
+      const PAGE_KEY_STORE = "atieh-key";
+
+      const $ = (s, r = document) => r.querySelector(s);
+      const enc = (s) => new TextEncoder().encode(s);
+      const dec = (b) => new TextDecoder().decode(b);
+      const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const b64 = (bytes) => { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
+      const unb64 = (s) => Uint8Array.from(atob(s.replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+      const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+      function merge(into, from) {
+        for (const k of Object.keys(from)) {
+          if (isObj(from[k]) && isObj(into[k])) merge(into[k], from[k]);
+          else into[k] = from[k];
+        }
+        return into;
+      }
+      const normalise = (s) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
+      const show = (el) => { for (const f of document.querySelectorAll("form")) f.classList.toggle("hidden", f !== el); };
+      function say(el, text, kind) { el.textContent = text; el.className = "msg" + (kind ? " " + kind : ""); }
+
+      // ---- crypto ----
+      async function pbkdf2Bits(pass, salt, iter, bits) {
+        const base = await crypto.subtle.importKey("raw", enc(pass), "PBKDF2", false, ["deriveBits"]);
+        return crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc(salt), iterations: iter, hash: "SHA-256" }, base, bits);
+      }
+      async function aesKey(rawBits) {
+        return crypto.subtle.importKey("raw", rawBits, "AES-GCM", true, ["encrypt", "decrypt"]);
+      }
+      async function seal(key, obj) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc(JSON.stringify(obj))));
+        const out = new Uint8Array(4 + 12 + ct.length);
+        out.set([65, 84, 72, 49], 0); // "ATH1"
+        out.set(iv, 4);
+        out.set(ct, 16);
+        return out;
+      }
+      async function unseal(key, data) {
+        const buf = new Uint8Array(data);
+        if (buf.length < 17 || String.fromCharCode(buf[0], buf[1], buf[2], buf[3]) !== "ATH1") throw new Error("format");
+        return JSON.parse(dec(await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(4, 16) }, key, buf.slice(16))));
+      }
+      async function pageKeyFromPassword(pw) {
+        return aesKey(await pbkdf2Bits(normalise(pw), PAGE_SALT, PAGE_ITER, 256));
+      }
+
+      // ---- vault (token + page key, encrypted with the code, in this browser only) ----
+      let vaultKey = null;
+      async function loadVault() {
+        const s = localStorage.getItem(VAULT_STORE);
+        if (!s) return null;
+        try { return await unseal(vaultKey, unb64(s)); } catch (e) { localStorage.removeItem(VAULT_STORE); return null; }
+      }
+      async function storeVault(v) { localStorage.setItem(VAULT_STORE, b64(await seal(vaultKey, v))); }
+
+      // ---- github ----
+      const API = "https://api.github.com/repos/" + REPO + "/contents/" + FILE;
+      function ghHeaders(token) {
+        return { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+      }
+      async function ghGet(token) {
+        const r = await fetch(API + "?ref=" + BRANCH, { headers: ghHeaders(token), cache: "no-store" });
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error("GitHub said " + r.status + (r.status === 401 ? " (token rejected)" : ""));
+        return r.json();
+      }
+      async function ghPut(token, bytes, sha) {
+        const body = { message: "Update", content: b64(bytes), branch: BRANCH, committer: AUTHOR, author: AUTHOR };
+        if (sha) body.sha = sha;
+        const r = await fetch(API, { method: "PUT", headers: { ...ghHeaders(token), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        if (!r.ok) {
+          let detail = "";
+          try { detail = (await r.json()).message || ""; } catch (e) { /* ignore */ }
+          throw new Error("GitHub said " + r.status + (detail ? ": " + detail : ""));
+        }
+        return r.json();
+      }
+
+      // ---- state ----
+      let creds = null;      // { token, pageKey (base64 raw) }
+      let pageKey = null;    // CryptoKey
+      let payload = null;    // decrypted secret, with patch merged
+      let patch = {};        // the current patch object
+      let patchSha = null;
+
+      // ---- gate ----
+      (async () => {
+        const form = $("#gate"), input = $("#gate-in"), msg = $("#gate-msg"), card = $(".card");
+        if (!window.crypto || !crypto.subtle) { say(msg, "This page needs a secure (https) connection.", "bad"); return; }
+        if (window.matchMedia("(hover: hover)").matches) setTimeout(() => input.focus(), 300);
+        let busy = false;
+        form.addEventListener("submit", async (ev) => {
+          ev.preventDefault();
+          if (busy) return;
+          const code = input.value.trim();
+          if (!code) return;
+          busy = true;
+          say(msg, "…");
+          try {
+            const got = hex(await pbkdf2Bits(code, V_SALT, V_ITER, 256));
+            if (got !== VERIFIER) {
+              say(msg, "Not quite.", "bad");
+              card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+              input.select();
+              return;
+            }
+            vaultKey = await aesKey(await pbkdf2Bits(code, VAULT_SALT, V_ITER, 256));
+            input.value = "";
+            creds = await loadVault();
+            if (creds) await openEditor();
+            else openSetup();
+          } catch (e) {
+            console.error(e);
+            say(msg, "Something went wrong: " + e.message, "bad");
+          } finally { busy = false; }
+        });
+      })();
+
+      // ---- setup ----
+      function openSetup(opts = {}) {
+        const form = $("#setup"), msg = $("#setup-msg");
+        const remembered = localStorage.getItem(PAGE_KEY_STORE);
+        const needPw = opts.needPw || !remembered;
+        $("#pw-wrap").classList.toggle("hidden", !needPw);
+        $("#tok").classList.toggle("hidden", !!opts.keepToken);
+        $("label[for=tok]").classList.toggle("hidden", !!opts.keepToken);
+        $("#setup .hint").classList.toggle("hidden", !!opts.keepToken);
+        if (opts.keepToken) $("#setup h1").textContent = "Page password changed?";
+        say(msg, opts.note || "");
+        show(form);
+        setTimeout(() => (opts.keepToken || !needPw ? $("#pw") : $("#tok")).focus(), 100);
+        form.onsubmit = async (ev) => {
+          ev.preventDefault();
+          const token = opts.keepToken ? creds.token : $("#tok").value.trim();
+          const pw = $("#pw").value;
+          if (!token || (needPw && !pw)) return;
+          const btn = $("button[type=submit]", form);
+          btn.disabled = true;
+          say(msg, "Checking…");
+          try {
+            let keyRaw;
+            if (needPw) {
+              const k = await pageKeyFromPassword(pw);
+              keyRaw = b64(new Uint8Array(await crypto.subtle.exportKey("raw", k)));
+            } else keyRaw = remembered;
+            // check the token can see the repository
+            await ghGet(token);
+            creds = { token, pageKey: keyRaw };
+            await storeVault(creds);
+            $("#tok").value = ""; $("#pw").value = "";
+            await openEditor();
+          } catch (e) {
+            console.error(e);
+            say(msg, e.message === "format" ? "Couldn't read the page." : e.message, "bad");
+          } finally { btn.disabled = false; }
+        };
+      }
+
+      // ---- editor ----
+      async function openEditor() {
+        const form = $("#editor"), msg = $("#editor-msg"), fields = $("#fields");
+        show(form);
+        say(msg, "Loading…");
+        try {
+          pageKey = await aesKey(unb64(creds.pageKey));
+          const [secretRes, current] = await Promise.all([
+            fetch(SITE_SECRET, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error("Couldn't load the page."); return r.arrayBuffer(); }),
+            ghGet(creds.token),
+          ]);
+          try {
+            payload = await unseal(pageKey, secretRes);
+          } catch (e) {
+            if (e && e.name === "OperationError") {
+              openSetup({ keepToken: true, needPw: true, note: "The stored page password no longer opens the page. Enter the current one." });
+              return;
+            }
+            throw e;
+          }
+          patch = {}; patchSha = null;
+          if (current) {
+            patchSha = current.sha;
+            try { patch = await unseal(pageKey, unb64(current.content)); } catch (e) { console.error(e); patch = {}; }
+          }
+          merge(payload, JSON.parse(JSON.stringify(patch)));
+        } catch (e) {
+          console.error(e);
+          say(msg, e.message, "bad");
+          return;
+        }
+        fields.innerHTML = "";
+        for (const key of EDITABLE) {
+          const ev = payload.events && payload.events[key];
+          if (!ev) continue;
+          const id = "f-" + key;
+          const label = document.createElement("label");
+          label.htmlFor = id;
+          label.textContent = ev.label;
+          const input = document.createElement("input");
+          input.type = "datetime-local";
+          input.id = id;
+          input.dataset.key = key;
+          input.step = 60;
+          input.value = (ev.date || "").slice(0, 16);
+          const now = document.createElement("p");
+          now.className = "now";
+          const refresh = () => { now.textContent = describe(input.value); };
+          input.addEventListener("input", refresh);
+          refresh();
+          fields.append(label, input, now);
+        }
+        say(msg, "");
+        form.onsubmit = publish;
+        $("#forget").onclick = () => {
+          localStorage.removeItem(VAULT_STORE);
+          creds = null;
+          location.reload();
+        };
+      }
+
+      function describe(v) {
+        if (!v) return "";
+        const [d, t] = v.split("T");
+        const [y, m, day] = d.split("-").map(Number);
+        const [hh, mm] = t.split(":").map(Number);
+        const when = new Date(y, m - 1, day, hh, mm);
+        const diff = when - Date.now();
+        const days = Math.abs(diff) / 86400000;
+        const span = days < 1 ? Math.round(Math.abs(diff) / 3600000) + " hours" : days.toFixed(1) + " days";
+        return when.toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) +
+          " · " + (diff >= 0 ? span + " from now" : span + " ago");
+      }
+
+      async function publish(ev) {
+        ev.preventDefault();
+        const msg = $("#editor-msg"), btn = $("#save");
+        const next = JSON.parse(JSON.stringify(patch));
+        let changed = false;
+        for (const input of document.querySelectorAll("#fields input")) {
+          const key = input.dataset.key, v = input.value;
+          if (!v) { say(msg, "Every date needs a value.", "bad"); return; }
+          if (v !== (payload.events[key].date || "").slice(0, 16)) changed = true;
+          next.events = next.events || {};
+          next.events[key] = { ...(next.events[key] || {}), date: v };
+        }
+        if (!changed) { say(msg, "Nothing changed."); return; }
+        btn.disabled = true;
+        say(msg, "Publishing…");
+        try {
+          const bytes = await seal(pageKey, next);
+          const res = await ghPut(creds.token, bytes, patchSha);
+          patch = next;
+          patchSha = res.content && res.content.sha;
+          merge(payload, JSON.parse(JSON.stringify(next)));
+          say(msg, "Saved. Waiting for the site to pick it up…", "good");
+          const t0 = Date.now();
+          const live = await waitLive(bytes, 300000);
+          say(msg, live ? "Live ♥ (" + Math.round((Date.now() - t0) / 1000) + " s)" : "Saved. The site hasn't refreshed yet; it usually takes a minute or two.", live ? "good" : "");
+        } catch (e) {
+          console.error(e);
+          say(msg, e.message, "bad");
+        } finally { btn.disabled = false; }
+      }
+
+      async function waitLive(bytes, maxMs) {
+        const t0 = Date.now();
+        while (Date.now() - t0 < maxMs) {
+          await new Promise((r) => setTimeout(r, 10000));
+          try {
+            const r = await fetch(SITE_PATCH, { cache: "no-store" });
+            if (r.ok) {
+              const got = new Uint8Array(await r.arrayBuffer());
+              if (got.length === bytes.length && got.every((b, i) => b === bytes[i])) return true;
+            }
+          } catch (e) { /* keep waiting */ }
+        }
+        return false;
+      }
+    </script>
+  </body>
+</html>
