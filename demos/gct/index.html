@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
   <title>Language encoding models · Generative causal testing</title>
-  <link rel="stylesheet" href="tutorial.css?v=b23f97e8ba">
-  <script defer src="tutorial.js?v=36145eadc9"></script>
+  <link rel="stylesheet" href="tutorial.css?v=49dd9f661b">
+  <link rel="preload" as="image" href="assets/brain-opening.webp" fetchpriority="high">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&amp;family=IBM+Plex+Mono:wght@400&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" media="print" onload="this.media='all'">
+  <script defer src="tutorial.js?v=e595024c1b"></script>
   <script defer src="paper-box.js"></script>
   <script defer src="weights-box.js?v=b4a1f7e1c2"></script>
   <script defer src="paper-actions.js?v=afab745500"></script>
@@ -193,6 +196,7 @@
         </svg>
         <div class="feedback-brain-wrap" id="feedback-brain-wrap">
           <canvas class="brain" id="feedback-brain" tabindex="-1" role="img" aria-label="Rotatable model prediction for the generated paragraph, synchronized with its audio. Retrosplenial cortex is outlined and labeled RSC. Drag or use arrow keys to rotate. Home resets the view."></canvas>
+          <img class="brain-preview" src="assets/brain-feedback.webp" alt="" fetchpriority="low">
           <svg class="feedback-rsc" id="feedback-rsc" aria-hidden="true"><path id="feedback-rsc-leader"/><text id="feedback-rsc-label">RSC</text></svg>
         </div>
         <span class="feedback-caption" id="feedback-caption">Evaluate <em>in vivo</em> response</span>
@@ -223,8 +227,11 @@
             <path class="llm-trace llm-connector-trace" pathLength="100" clip-path="url(#encoding-output-limit)"/>
           </svg>
         </span>
-        <div class="brain-side">
-          <canvas id="response-brain" class="brain" tabindex="0" role="img" aria-label="Rotatable 3D brain showing the model’s prediction. Drag or use arrow keys to rotate. Home resets the view."></canvas>
+        <div class="brain-side" data-view="opening" aria-busy="true">
+          <canvas id="response-brain" class="brain" tabindex="-1" role="img" aria-label="Rotatable 3D brain showing the model’s prediction. Drag or use arrow keys to rotate. Home resets the view."></canvas>
+          <img class="brain-preview" id="brain-preview" src="assets/brain-opening.webp" alt="" fetchpriority="high" elementtiming="brain-preview">
+          <img class="brain-preview" id="map-preview" src="assets/brain-flatmap.webp" alt="" fetchpriority="low">
+          <span class="brain-loading" aria-hidden="true">Loading 3D…</span>
           <svg class="rsc-overlay" id="rsc-overlay" aria-hidden="true"><path id="rsc-leader-left"/><path id="rsc-leader-right"/><text id="rsc-label" text-anchor="middle">RSC</text></svg>
           <div class="activation-legend interactive-legend" id="interactive-legend" role="img" aria-label="Blue means less activation; red means more activation." aria-hidden="true">
             <span class="activation-legend-scale" aria-hidden="true"></span><span>Less activation</span><span>More activation</span>

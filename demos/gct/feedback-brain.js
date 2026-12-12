@@ -1,8 +1,7 @@
 import * as THREE from './vendor/three.module.js';
-import { BrainView, loadSurface } from './brain3d.js';
+import { BrainView } from './brain3d.js?v=9a8fba918d';
 
-export async function createFeedbackBrain(canvas, annotate, data) {
-  const source = await loadSurface();
+export function createFeedbackBrain(canvas, annotate, data, source) {
   // Open the sulci slightly so the functional RSC mask is visible from the
   // medial side. Vertex correspondence and the mask itself remain unchanged.
   const geometry = new THREE.BufferGeometry();

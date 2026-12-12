@@ -1,56 +1,74 @@
 import * as THREE from './vendor/three.module.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
+import { MeshoptDecoder } from './vendor/meshopt_decoder.js';
 
-let surfacePromise;
-export function loadSurface() {
-  if (!surfacePromise) surfacePromise = (async () => {
-    async function unzip(path) {
-      const response = await fetch(path);
-      if (!response.ok) throw Error('The brain surface could not be loaded.');
-      return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+async function unpack(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw Error('The brain surface could not be loaded.');
+  return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+// See scripts/pack_brain.mjs. The opening view needs only the folded surface,
+// its display kernel and the bits identifying RSC and the cuts in the flatmap.
+export async function loadSurface(anatomy) {
+  const [bytes] = await Promise.all([unpack('assets/brain-model.bin.gz?v=741fa78c2f'), MeshoptDecoder.ready]);
+  const [magic, n, count, faceBytes] = new Uint32Array(bytes, 0, 4);
+  if (magic !== 0x47435431 || n !== anatomy.vertices) throw Error('Invalid cortical surface.');
+  const indices = new Uint32Array(count), vertices = new Int16Array(n * 4);
+  const offset = 16 + n * 16;
+  MeshoptDecoder.decodeIndexBuffer(new Uint8Array(indices.buffer), count, 4, new Uint8Array(bytes, offset, faceBytes));
+  MeshoptDecoder.decodeVertexBuffer(new Uint8Array(vertices.buffer), n, 8, new Uint8Array(bytes, offset + faceBytes));
+  const positions = new Float32Array(n * 3), colors = new Uint8Array(n * 3);
+  const rscMask = new Uint8Array(n), onMap = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < 3; j++) positions[3 * i + j] = vertices[4 * i + j] / 256;
+    const flags = vertices[4 * i + 3];
+    colors.fill(flags & 255, 3 * i, 3 * i + 3);
+    onMap[i] = (flags >> 8) & 1;
+    rscMask[i] = (flags >> 9) & 1;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
+  geometry.setAttribute('rscMask', new THREE.BufferAttribute(rscMask, 1));
+  geometry.setAttribute('blendPatches', new THREE.BufferAttribute(new Uint16Array(bytes, 16, 4 * n), 4));
+  geometry.setAttribute('blendWeights', new THREE.BufferAttribute(new Uint16Array(bytes, 16 + 8 * n, 4 * n), 4, true));
+  geometry.computeVertexNormals();
+  geometry.userData = { originalIndex: geometry.index, onMap, anatomy };
+  return geometry;
+}
+
+async function loadMorphs(geometry) {
+  const { originalIndex, onMap, anatomy } = geometry.userData;
+  const bytes = await unpack('assets/brain-morphs.bin.gz?v=b99e25c2a8');
+  const [magic, n] = new Uint32Array(bytes, 0, 2);
+  if (magic !== 0x47435432 || n !== anatomy.vertices) throw Error('Invalid unfolding surface.');
+  const coordinates = new Int16Array(n * 6);
+  MeshoptDecoder.decodeVertexBuffer(new Uint8Array(coordinates.buffer), n, 12, new Uint8Array(bytes, 8));
+  const inflated = new Float32Array(n * 3), flat = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < 3; j++) {
+      inflated[i * 3 + j] = coordinates[i * 6 + j] / 256;
+      flat[i * 3 + j] = coordinates[i * 6 + 3 + j] / 128;
     }
-    const [bytes, blend, unfold, anatomy] = await Promise.all([
-      unzip('brain-surface.bin.gz'), unzip('surface-blend.bin.gz'), unzip('brain-unfold.bin.gz'),
-      fetch('brain-unfold.json').then(response => { if (!response.ok) throw Error('The anatomy could not be loaded.'); return response.json(); })
-    ]);
-    const header = new Uint32Array(bytes, 0, 4);
-    if (header[0] !== 0x47435433) throw Error('Invalid cortical surface.');
-    const vertices = header[1], count = header[2];
-    let offset = 16;
-    const positions = new Float32Array(bytes, offset, vertices * 3); offset += vertices * 12;
-    const indices = new Uint32Array(bytes, offset, count); offset += count * 4;
-    const labels = new Uint16Array(bytes, offset, vertices); offset += vertices * 2;
-    offset = Math.ceil(offset / 4) * 4;
-    const shades = new Float32Array(bytes, offset, vertices);
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-    const blendHeader = new Uint32Array(blend, 0, 4);
-    if (blendHeader[0] !== 0x47435453 || blendHeader[1] !== vertices) throw Error('Invalid surface interpolation.');
-    geometry.setAttribute('blendPatches', new THREE.Float32BufferAttribute(new Uint16Array(blend, 16, vertices * 4), 4));
-    geometry.setAttribute('blendWeights', new THREE.BufferAttribute(new Uint16Array(blend, 16 + vertices * 8, vertices * 4), 4, true));
-    const colors = new Float32Array(vertices * 3);
-    for (let i = 0; i < vertices; i++) colors.fill(shades[i], i * 3, i * 3 + 3);
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geometry.computeVertexNormals();
-    const unfoldHeader = new Uint32Array(unfold, 0, 4);
-    if (unfoldHeader[0] !== 0x47435455 || unfoldHeader[1] !== vertices) throw Error('Invalid unfolding surface.');
-    const inflated = new THREE.BufferAttribute(new Float32Array(unfold, 16, vertices * 3), 3);
-    const flat = new THREE.BufferAttribute(new Float32Array(unfold, 16 + vertices * 12, vertices * 3), 3);
-    geometry.setAttribute('rscMask', new THREE.BufferAttribute(new Uint8Array(unfold, 16 + vertices * 24, vertices), 1));
-    const indexOffset = Math.ceil((16 + vertices * 25) / 4) * 4;
-    const flatIndex = new THREE.BufferAttribute(new Uint32Array(unfold, indexOffset, unfoldHeader[2]), 1);
-    geometry.morphAttributes.position = [inflated, flat];
-    geometry.morphAttributes.normal = [inflated, flat].map((position, i) => {
-      const surface = new THREE.BufferGeometry();
-      surface.setAttribute('position', position); surface.setIndex(i ? flatIndex : geometry.index);
-      surface.computeVertexNormals();
-      return surface.getAttribute('normal');
-    });
-    geometry.userData = { originalIndex: geometry.index, flatIndex, anatomy };
-    return geometry;
-  })().catch(error => { surfacePromise = null; throw error; });
-  return surfacePromise;
+  }
+  const faces = originalIndex.array, cut = new Uint32Array(anatomy.flatTriangles * 3);
+  let next = 0;
+  for (let i = 0; i < faces.length; i += 3) {
+    const a = faces[i], b = faces[i + 1], c = faces[i + 2];
+    if (onMap[a] && onMap[b] && onMap[c]) { cut[next++] = a; cut[next++] = b; cut[next++] = c; }
+  }
+  if (next !== cut.length) throw Error('Invalid flatmap topology.');
+  const flatIndex = new THREE.BufferAttribute(cut, 1);
+  geometry.userData.flatIndex = flatIndex;
+  geometry.morphAttributes.position = [inflated, flat].map(array => new THREE.BufferAttribute(array, 3));
+  geometry.morphAttributes.normal = geometry.morphAttributes.position.map((position, i) => {
+    const surface = new THREE.BufferGeometry();
+    surface.setAttribute('position', position); surface.setIndex(i ? flatIndex : originalIndex);
+    surface.computeVertexNormals();
+    return surface.getAttribute('normal');
+  });
 }
 
 export class BrainView {
@@ -136,6 +154,11 @@ export class BrainView {
     this.camera.left = -halfHeight * aspect; this.camera.right = halfHeight * aspect;
     this.camera.top = halfHeight; this.camera.bottom = -halfHeight;
     this.camera.updateProjectionMatrix();
+  }
+  async prepareUnfold() {
+    await loadMorphs(this.geometry);
+    this.mesh.updateMorphTargets();
+    this.material.needsUpdate = true;
   }
   setUnfold(amount, highlight) {
     if (amount === this.unfold && highlight === this.highlight.value) return;

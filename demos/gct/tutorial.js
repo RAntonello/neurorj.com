@@ -17,6 +17,7 @@
   let rscBlend = 0, corpusBlend = 0, rankBlend = 0, llmBlend = 0, candidateBlend = 0, generationBlend = 0, feedbackBlend = 0, closingBlend = 0;
   let rscLayout, pullback;
   let data, clips, brain, active, pending, ready = false, loading = false;
+  let anatomy, mapReady = false, mapError = false;
   let feedbackBrain, feedbackLoading = false, feedbackError = false;
   let raf = 0, playRequest = 0, lastPaintTime = -1, wordIndex = -1;
   let shown;
@@ -103,7 +104,7 @@
     brainSide.inert = nextPanel >= 7;
     brainSide.setAttribute('aria-hidden', String(nextPanel >= 7));
     brainSide.style.pointerEvents = nextPanel <= 2 ? 'auto' : 'none';
-    $('response-brain').tabIndex = nextPanel <= 2 ? 0 : -1;
+    $('response-brain').tabIndex = ready && nextPanel <= 2 ? 0 : -1;
     model.style.pointerEvents = nextPanel >= 2 ? 'none' : '';
     target.setAttribute('aria-label', nextPanel >= 2 ? 'Black-box language encoding model' : 'Drop a snippet into the encoding model');
     corpus.setActive(corpusBlend === 1 && rankBlend === 0 && !reduced.matches);
@@ -128,9 +129,9 @@
     });
     $('feedback-scene').inert = nextPanel !== 10;
     $('feedback-scene').setAttribute('aria-hidden', String(nextPanel !== 10));
-    $('feedback-brain').tabIndex = nextPanel === 10 ? 0 : -1;
+    $('feedback-brain').tabIndex = feedbackBrain && nextPanel === 10 ? 0 : -1;
     if (feedbackBrain) feedbackBrain.controls.enabled = nextPanel === 10;
-    if (feedbackBlend > 0 && closingBlend < .5 && ready) ensureFeedbackBrain();
+    if (feedbackBlend > 0 && closingBlend < .5 && mapReady) ensureFeedbackBrain();
     panels.forEach((panel, i) => {
       panel.inert = i !== nextPanel;
       panel.setAttribute('aria-hidden', String(i !== nextPanel));
@@ -194,11 +195,37 @@
     }
   }
   function syncBrainPresentation() {
-    if (!brain) return;
     const amount = rscBlend;
-    brain.setUnfold(amount, clamp((rscBlend - .2) / .8));
+    if (mapReady) brain.setUnfold(amount, clamp((amount - .2) / .8));
+    if (!mapReady && amount >= .5) {
+      brainSide.dataset.view = 'map';
+      if (anatomy) {
+        // The preview uses the same orthographic projection as the final map.
+        const width = brainSide.clientWidth, height = brainSide.clientHeight;
+        const scale = Math.min(width / anatomy.flatSize[0], height / anatomy.flatSize[1]) / 1.14;
+        updateRscAnnotation(anatomy.flatRscCenters.map(([x, y]) => ({
+          x: width / 2 + x * scale, y: height / 2 - y * scale
+        })));
+      }
+    } else if (!ready) brainSide.dataset.view = 'opening';
+    else delete brainSide.dataset.view;
     if (amount > 0) $('response-brain').setAttribute('aria-label', 'Cortical surface unfolding into a flatmap, with retrosplenial cortex highlighted in both hemispheres.');
-    else $('response-brain').setAttribute('aria-label', 'Rotatable 3D brain showing the model’s prediction. Drag or use arrow keys to rotate. Home resets the view.');
+    else $('response-brain').setAttribute('aria-label', ready
+      ? 'Rotatable 3D brain showing the model’s prediction. Drag or use arrow keys to rotate. Home resets the view.'
+      : 'Preview of the model’s predicted brain response.');
+  }
+  async function prepareMap() {
+    try {
+      await brain.prepareUnfold();
+      mapReady = true;
+      brain.onRender = updateRscAnnotation;
+      renderScroll();
+      preloadRemainingAudio();
+    } catch (error) {
+      mapError = true;
+      $('error-message').textContent = 'The interactive map could not load. Please retry.';
+      $('load-error').hidden = false; console.error(error);
+    }
   }
   function updateRscAnnotation(points) {
     const width = $('response-brain').clientWidth, height = $('response-brain').clientHeight;
@@ -268,27 +295,51 @@
   async function json(path) {
     const r = await fetch(path); if (!r.ok) throw Error(`Could not load ${path}`); return r.json();
   }
-  function audioURL(path) {
+  function audioURL(path, priority = 'high') {
     if (!audioCache.has(path)) audioCache.set(path, (async () => {
-      const r = await fetch(path); if (!r.ok) throw Error(`Could not load ${path}`);
+      const r = await fetch(path, { priority }); if (!r.ok) throw Error(`Could not load ${path}`);
       // Local blobs support accurate seeking even on static preview servers
-      // that do not implement HTTP byte ranges. All ten clips total <700 KB.
+      // that do not implement HTTP byte ranges.
       return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' }));
     })().catch(e => { audioCache.delete(path); throw e; }));
     return audioCache.get(path);
   }
+  async function preloadRemainingAudio() {
+    if (navigator.connection?.saveData) return;
+    if (document.readyState !== 'complete') await new Promise(resolve => addEventListener('load', resolve, { once: true }));
+    await document.fonts.ready;
+    // Keep only one background transfer in flight. A selection can start
+    // immediately or reuse the very same promise if it's already downloading.
+    for (const { src } of Object.values(clips)) {
+      if (audioCache.has(src)) continue;
+      await new Promise(resolve => {
+        if (window.requestIdleCallback) requestIdleCallback(resolve, { timeout: 2000 });
+        else setTimeout(resolve, 100);
+      });
+      if (document.hidden) await new Promise(resolve => document.addEventListener('visibilitychange', resolve, { once: true }));
+      try { await audioURL(src, 'low'); }
+      catch { /* A later selection will retry the clip on demand. */ }
+    }
+  }
+  async function loadBrain() {
+    const [{ BrainView, loadSurface }, info] = await Promise.all([
+      import('./brain3d.js?v=9a8fba918d'), json('brain-unfold.json')
+    ]);
+    anatomy = info;
+    syncBrainPresentation();
+    return { BrainView, geometry: await loadSurface(info) };
+  }
   async function initialize() {
     if (loading) return;
     loading = true; $('load-error').hidden = true;
+    brainSide.setAttribute('aria-busy', 'true');
     $('model-status').textContent = 'Loading the brain…';
     try {
-      const module = await import('./brain3d.js');
-      const [geometry, modelData, timingData, corpusData] = await Promise.all([
-        module.loadSurface(), json('predictions.json'), json('audio/timings.json'), json('corpus-predictions.json')
+      const [{ BrainView, geometry }, modelData, timingData] = await Promise.all([
+        loadBrain(), json('predictions.json'), json('audio/timings.json'),
+        json('assets/corpus-scores.json?v=e0ed31a7d7').catch(() => json('corpus-predictions.json')).then(corpus.setScores)
       ]);
       data = modelData; clips = timingData;
-      corpus.setScores(corpusData);
-      await Promise.all(Object.values(clips).map(async clip => { clip.url = await audioURL(clip.src); }));
       for (const s of data.snippets) {
         const clip = clips[s.id];
         if (!clip || clip.words.length !== s.words.length) throw Error('Audio and model words do not match.');
@@ -298,24 +349,25 @@
         b.setAttribute('aria-label', `Play: ${s.text}`); b.title = s.text;
       }
       brain?.dispose();
-      brain = new module.BrainView($('response-brain'), geometry, data);
-      brain.onRender = updateRscAnnotation;
+      brain = new BrainView($('response-brain'), geometry, data);
       brain.paint(data.snippets.find(s => s.id === 'places').whole);
-      syncBrainPresentation();
       shown = new Float32Array(data.patchCount);
       ready = true; $('model-status').textContent = 'The model is ready.';
-      if (feedbackBlend > 0 && closingBlend < .5) ensureFeedbackBrain();
-      audio.src = clips.places.url;
+      renderScroll();
       if (pending) { const selection = pending; pending = null; selectSnippet(selection); }
+      prepareMap();
     } catch (e) {
-      $('error-message').textContent = 'The demo could not load. Please retry.';
+      $('error-message').textContent = 'The interactive brain could not load. Please retry.';
       $('model-status').textContent = $('error-message').textContent;
       $('load-error').hidden = false; console.error(e);
-    } finally { loading = false; }
+    } finally { loading = false; brainSide.setAttribute('aria-busy', 'false'); }
   }
   $('retry').addEventListener('click', () => {
-    if (feedbackError) { feedbackError = false; ensureFeedbackBrain(); }
-    else if (ready && active) selectSnippet(active.snippet.id); else initialize();
+    $('load-error').hidden = true;
+    if (mapError) { mapError = false; prepareMap(); }
+    else if (feedbackError) { feedbackError = false; ensureFeedbackBrain(); }
+    else if (!ready) initialize();
+    else if (pending || active) selectSnippet(pending || active.snippet.id);
   });
 
   async function ensureFeedbackBrain() {
@@ -323,10 +375,10 @@
     feedbackLoading = true;
     try {
       const [{ createFeedbackBrain }, { loadParagraphPrediction, connectParagraphResponse }] = await Promise.all([
-        import('./feedback-brain.js?v=e9b36a466a'), import('./paragraph-response.js?v=ff6f4f5673')
+        import('./feedback-brain.js?v=3f41395277'), import('./paragraph-response.js?v=ff6f4f5673')
       ]);
       const prediction = await loadParagraphPrediction();
-      feedbackBrain = await createFeedbackBrain($('feedback-brain'), point => {
+      feedbackBrain = createFeedbackBrain($('feedback-brain'), point => {
         const width = $('feedback-brain').clientWidth, height = $('feedback-brain').clientHeight;
         const labelX = Math.max(22, Math.min(width - 30, point.x - 28));
         const labelY = Math.max(16, point.y - 34);
@@ -334,9 +386,10 @@
         $('feedback-rsc-label').setAttribute('x', labelX);
         $('feedback-rsc-label').setAttribute('y', labelY);
         $('feedback-rsc-leader').setAttribute('d', `M${labelX + 10},${labelY + 5} L${point.x},${point.y}`);
-      }, prediction);
+      }, prediction, brain.geometry);
       connectParagraphResponse(feedbackBrain, prediction);
       feedbackBrain.controls.enabled = selectedPanel === 10;
+      $('feedback-brain').tabIndex = selectedPanel === 10 ? 0 : -1;
       $('feedback-brain').dataset.ready = 'true';
       $('load-error').hidden = true;
     } catch (error) {
@@ -396,15 +449,29 @@
       }
     });
   }
-  function selectSnippet(id) {
+  async function selectSnippet(id) {
     if (selectedPanel >= 2) return;
     if (!ready) { pending = id; $('model-status').textContent = 'Loading the selected snippet…'; return; }
     const s = data.snippets.find(s => s.id === id); if (!s) return;
-    audio.pause(); ++playRequest;
+    audio.pause();
+    const request = ++playRequest;
+    pending = id;
+    $('model-status').textContent = 'Loading the selected snippet…';
+    let url;
+    try {
+      url = await audioURL(clips[id].src);
+    } catch (error) {
+      if (request !== playRequest) return;
+      $('error-message').textContent = 'The audio could not load. Please retry.';
+      $('model-status').textContent = $('error-message').textContent;
+      $('load-error').hidden = false; return;
+    }
+    if (request !== playRequest) return;
+    pending = null;
     active = { snippet: s, clip: clips[id] };
     wordIndex = -1; lastPaintTime = -1;
     $('load-error').hidden = true;
-    audio.src = active.clip.url; audio.dataset.snippet = id;
+    audio.src = url; audio.dataset.snippet = id;
     $('hero-play').querySelector('.example-copy').textContent = `“${s.text}”`;
     $('hero-play').title = s.text;
     $('playback-controls').hidden = false; $('word-position').max = active.clip.duration;
@@ -447,7 +514,10 @@
     $('error-message').textContent = 'The audio could not load. Please retry.';
     $('load-error').hidden = false;
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) audio.pause(); syncEncodingSignals(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { pending = null; ++playRequest; audio.pause(); }
+    syncEncodingSignals();
+  });
   reduced.addEventListener('change', () => { if (active) paintAt(audio.currentTime, true); });
   let drag, ignoreClickUntil = 0;
   function cleanup() {
@@ -1126,6 +1196,7 @@
   function startCloud() { if (!cloudFrame && !document.hidden && !reduced.matches) { cloudTime = performance.now(); cloudFrame = requestAnimationFrame(floatCloud); } }
   new ResizeObserver(measureCloud).observe(cloud);
   document.fonts.ready.then(measureCloud);
+  document.fonts.addEventListener('loadingdone', measureCloud);
   addEventListener('resize', measureCloud);
   document.addEventListener('visibilitychange', startCloud);
   reduced.addEventListener('change', startCloud);

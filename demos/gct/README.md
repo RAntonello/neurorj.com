@@ -186,6 +186,13 @@ between the first two panels and pauses when entering the black-box panel.
 The speaker button mutes sound while the animation keeps
 playing. Nothing plays automatically on page load.
 
+The player fetches a selected clip at high priority and keeps a single shared
+request per MP3. Once the page, fonts, 3D brain and unfolding data are ready,
+it caches the remaining examples one at a time at low priority during idle
+periods. The queue pauses in a hidden tab and skips prefetching when the
+browser reports Data Saver. A failed background fetch can be retried by
+selecting the clip. The generated paragraph still loads in its own panel.
+
 The word cloud moves freely at a few pixels per second, with boundary reflection
 and gentle collision separation. Hovered and keyboard-focused snippets hold
 still for selection. Snippets support dragging, click, keyboard, and mobile tap.
@@ -293,8 +300,43 @@ curvature shades. Source vertex-label SHA-256:
 `59136e359b5310bc3578f83cb7ebd7680a4073898ff74939bd518a63f65578ef`.
 
 `brain3d.js` uses locally vendored Three.js 0.169.0 and OrbitControls (MIT license
-in `vendor/THREE-LICENSE.txt`). Rendering requires WebGL and `DecompressionStream`.
-Fonts have system fallbacks.
+in `vendor/THREE-LICENSE.txt`) and the meshoptimizer 1.3.0 decoder (MIT license
+in `vendor/MESHOPT-LICENSE.txt`). Interactive rendering uses WebGL 2, WebAssembly
+and `DecompressionStream`. Fonts have system fallbacks.
+
+### Loading the brain
+
+The browser first shows a 26 KB WebP of the opening prediction. Matching
+previews of the flatmap and feedback view keep those panels readable if the
+reader scrolls ahead. The previews come directly from the interactive renderer.
+The 3.40 MB `assets/brain-model.bin.gz` supplies the rotatable surface and
+display kernel. The 1.67 MB `assets/brain-morphs.bin.gz` loads after the first
+render and adds inflation and unfolding to that same mesh. The feedback view
+reuses its attributes. The ranking reads just the text, IDs and RSC scores
+from `assets/corpus-scores.json` independently of these downloads.
+
+`scripts/pack_brain.mjs` derives the browser files from the original exports.
+It reorders vertices within each hemisphere, encodes coordinates in steps of
+1/256 display units (1/128 on the flatmap) and uses 8-bit curvature shades.
+It checks that removing faces outside the map reproduces the original flat
+triangles. RSC membership and the reliable patches' 16-bit interpolation
+weights are preserved exactly. The script omits contributions that the
+reliability filter always zeros in both the snippet and paragraph models.
+
+To regenerate after changing the original assets, run these commands from
+`demos/gct/` with Node.js and Python Playwright with Chromium installed.
+The preview exporter expects the site root served on port 8877.
+
+```sh
+npm install --no-save --package-lock=false --prefix scripts meshoptimizer@1.3.0
+node scripts/pack_brain.mjs
+python3 scripts/render_previews.py
+```
+
+Only the offline packer needs the npm package. The site serves the generated
+assets directly. Refresh the affected `?v=` references with the first ten
+SHA-256 digits when files change, starting with the binary assets and
+finishing with the scripts and styles referenced in `index.html`.
 
 ### Unfolding and RSC
 

@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400&family=Instrument+Serif:ital@0;1&display=swap');
 :root { --ink:#292a2d; --accent:#ad604b; --serif:'Instrument Serif',Georgia,serif; --sans:'DM Sans',Arial,sans-serif; --mono:'IBM Plex Mono',ui-monospace,'SFMono-Regular',Consolas,'Liberation Mono',monospace; --diagram-height:260px; }
 * { box-sizing:border-box; }
 body { margin:0; background:#fff; color:var(--ink); font-family:var(--sans); -webkit-font-smoothing:antialiased; }
@@ -45,6 +44,14 @@ h2 { max-width:1100px; font-size:clamp(26px,3vw,43px); }
 .pullback-links g { opacity:0; }
 .brain { display:block; width:100%; height:100%; min-width:0; cursor:grab; touch-action:none; }
 .brain:active { cursor:grabbing; }
+.brain-preview { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+.brain-side[data-view] .brain,#feedback-brain:not([data-ready]) { opacity:0; pointer-events:none; }
+.brain-side:not([data-view="opening"]) #brain-preview,.brain-side:not([data-view="map"]) #map-preview,
+#feedback-brain[data-ready] + .brain-preview,#feedback-brain:not([data-ready]) ~ .feedback-rsc { display:none; }
+.brain-loading { display:none; position:absolute; left:50%; bottom:var(--playback-lift); transform:translateX(-50%); align-items:center; gap:6px; color:#766f78; font:12px/1.2 var(--sans); white-space:nowrap; }
+.brain-side[aria-busy="true"][data-view="opening"] .brain-loading { display:flex; }
+.brain-loading::before { content:""; width:9px; height:9px; border:1.5px solid #e4dbd8; border-top-color:var(--accent); border-radius:50%; animation:brain-spin .9s linear infinite; }
+@keyframes brain-spin { to { transform:rotate(1turn); } }
 .activation-legend { position:absolute; left:50%; transform:translateX(-50%); display:grid; grid-template-columns:1fr 1fr; gap:5px 8px; width:min(180px,100%); color:#77717a; font:11px/1.3 var(--sans); pointer-events:none; }
 .activation-legend-scale { grid-column:1 / -1; height:4px; border-radius:2px; background:linear-gradient(90deg,var(--legend-cool,#3c83c4),#f5f3f2 50%,var(--legend-warm,#e86632)); }
 .activation-legend > :last-child { text-align:right; }
