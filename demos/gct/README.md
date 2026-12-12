@@ -4,8 +4,8 @@ Twelve frameless panels on white introduce the encoding model, a draggable
 language playground, the difficulty of understanding black boxes, retrosplenial
 cortex (RSC), feeding many text snippets into a model, and ranking its predicted
 RSC responses, the location pattern among the top snippets, and an LLM explanation. A single
-horizontal model diagram stays fixed through the first two panels while the
-surrounding copy and word cloud crossfade. The playground's instruction ends with
+horizontal model diagram stays fixed through the first two panels. Each heading
+fades away before the next appears. The playground's instruction ends with
 a **Try your own text** link, which opens the language-to-brain demo at
 `/demos/brain/` in a new tab, leaving the tutorial in place. On the third panel, its input, arrows,
 and playback controls fade out while the box and rotatable brain remain visible.
@@ -14,17 +14,19 @@ encoding weights, and a lens beside it magnifies a few of them with their values
 (see [Encoding weights](#encoding-weights)). The box closes again as the panel fades out.
 During the transition to the fourth panel, the same brain inflates and unfolds
 into its matching cortical flatmap, with RSC highlighted in both hemispheres.
-The box moves left to make room for the wider map. On the fifth panel, the
-flatmap fades out, the box moves right, and a denser cloud feeds snippets into
-it. On the sixth panel, the heading crossfades and these same snippets move into
-a numbered list, ordered by predicted RSC response. Higher predictions are
-redder and lower predictions bluer. On the seventh panel, the heading fades to
+The box moves left to make room for the wider map. The view then pulls back
+to reveal a cloud of snippets feeding into the box on the fifth panel. The
+same box, flatmap, RSC callout, and both connecting arrows stay in view
+through the seventh panel. On narrower screens the diagram moves below
+the cloud. On the sixth panel, the snippets settle into rows
+and their ranks appear in order of predicted RSC response. Higher predictions
+are redder and lower predictions bluer. On the seventh panel, the heading fades to
 “All of the top snippets mention locations,” with “locations” italicized. Fine
 underlines draw from left to right beneath the place words in the 14 location
-snippets; the ranked list and box stay in place. Scrolling backward retracts
+snippets. The ranked list, box, and map stay in place. Scrolling backward retracts
 the underlines. Reduced-motion mode shows them without the drawing animation.
 These word annotations are editorial, not model feature-attribution scores.
-On the eighth panel, the lower-ranked snippets and encoding-model box fade away.
+On the eighth panel, the lower-ranked snippets, box, and flatmap fade away.
 The same top ten snippets expand into inputs to a separately labeled LLM, shown
 as three offset mesh layers with fine nodes and connections. The prompt “What
 do these text snippets have in common?” feeds into the network from above via
@@ -86,10 +88,10 @@ The initial map is the whole-paragraph prediction. Playback and seeking show its
 word-level predictions, using the audio clock and the earlier demo's smoothing.
 Pause freezes the map; replay restarts it. Reduced motion keeps the whole-paragraph
 map static and disables traveling pulses. Leaving the panel stops rendering.
-The final panel fades out the full feedback diagram before revealing the user's
-closing statement, the paper title, all eight authors, equal-contribution and
-joint-supervision credits, its citation, and the original black-box image.
-The centered composition fades in without moving. The heading names Generative
+The final heading appears while the feedback diagram is still visible. As the
+diagram fades away, the paper title, all eight authors, equal-contribution and
+joint-supervision credits, citation, and original black-box image appear
+beneath the heading. The heading names Generative
 Causal Testing, and the title links to [the paper](https://arxiv.org/abs/2410.00812). Bibliographic details and
 authorship notes follow the June 13, 2026 manuscript (v3). The citation says
 “Nature Neuroscience (accepted, 2026),” matching the arXiv acceptance notice and
@@ -124,17 +126,18 @@ The worked example for the following GCT methodology is retrosplenial cortex.
 
 The fifth panel has 48 illustrative snippets in `index.html`, including 14
 location-related phrases. Each has a stable `data-corpus-id` and `data-topic`
-(`location` or `everyday`) for reuse in the following RSC steps. Mobile layouts
-show 32 snippets, or 28 on the narrowest screens; all 14 location snippets remain
-visible. These topic labels describe the text, not measured RSC selectivity.
+(`location` or `everyday`) for reuse in the following RSC steps. When the space
+between the heading and diagram is too short for all 48 snippets, the cloud
+and list show 32 or 28, including all 14 location snippets. These topic labels
+describe the text. Only the model's predictions determine the ranks.
 
 The cloud slowly drifts while several phrases at a time travel into the box.
 The animation illustrates presenting model inputs; inference is precomputed.
 Source snippets remain in the corpus after being fed. Scrolling to the ranking
 stops the drift and moves the original elements into score order; scrolling back
-restores their cloud positions. Desktop displays one numbered list in two columns
-(read down the first, then the second). Mobile keeps the same responsive subset
-in a single column and retains each snippet's rank among all 48. Very short
+restores their cloud positions. Read the numbered list down the first column,
+then down the second. Each number gives the snippet's rank among all 48, so
+shorter selections may have gaps in the numbering. Very short
 viewports allow the completed list to scroll. Reduced-motion mode shows a static
 cloud with an arrow into the model, then changes directly to the ranked layout.
 The preceding ten audio snippets and predictions remain separate from this set.

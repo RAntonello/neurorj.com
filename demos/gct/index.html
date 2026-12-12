@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
   <title>Language encoding models · Generative causal testing</title>
-  <link rel="stylesheet" href="tutorial.css?v=f906428c32">
-  <script defer src="tutorial.js?v=5156403610"></script>
+  <link rel="stylesheet" href="tutorial.css?v=b23f97e8ba">
+  <script defer src="tutorial.js?v=36145eadc9"></script>
   <script defer src="paper-box.js"></script>
   <script defer src="weights-box.js?v=b4a1f7e1c2"></script>
   <script defer src="paper-actions.js?v=afab745500"></script>
@@ -140,7 +140,6 @@
             <span data-corpus-id="everyday-33" data-topic="everyday">he took a deep breath</span>
             <span data-corpus-id="everyday-34" data-topic="everyday">she was glad he called</span>
           </div>
-          <span class="corpus-link" id="corpus-link" aria-hidden="true"></span>
           <div class="corpus-stream" id="corpus-stream" aria-hidden="true"></div>
         </div>
       <div class="llm-scene" id="llm-scene" role="group" aria-label="The ten highest-ranked snippets feed into an LLM, which summarizes their common pattern." aria-hidden="true" inert>
@@ -237,6 +236,17 @@
             <button id="replay" type="button" aria-label="Replay audio and animation" title="Replay">↺</button>
           </div>
         </div>
+        <svg class="pullback-links" aria-hidden="true" focusable="false">
+          <defs><marker id="pullback-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 7 4 1 7"/></marker></defs>
+          <g id="corpus-link" style="--read-delay:0s">
+            <path class="pullback-wire" marker-end="url(#pullback-arrow)"/>
+            <path class="llm-trace llm-connector-trace" pathLength="100"/>
+          </g>
+          <g id="rsc-link" style="--read-delay:1.3s">
+            <path class="pullback-wire" marker-end="url(#pullback-arrow)"/>
+            <path class="llm-trace llm-connector-trace" pathLength="100"/>
+          </g>
+        </svg>
       </div>
       <button class="next" id="next" type="button" aria-label="Scroll down to continue" title="Scroll down" aria-hidden="true" inert><span class="next-label">Scroll down</span><span aria-hidden="true">↓</span></button>
       <audio id="snippet-audio" preload="auto"></audio>

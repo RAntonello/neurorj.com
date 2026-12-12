@@ -7,9 +7,15 @@
   const brainSide = model.querySelector('.brain-side');
   const panelStops = [0, 1.8, 3.2, 4.6, 5.9, 7.2, 8.5, 10.2, 11.7, 13.2, 14.7, 16.2];
   const clamp = v => Math.max(0, Math.min(1, v));
+  const mix = (a, b, t) => a + (b - a) * t;
+  function smooth(value, start = 0, end = 1) {
+    const t = clamp((value - start) / (end - start));
+    return t * t * (3 - 2 * t);
+  }
+  const rowAlignment = amount => smooth(amount, 0, .33);
   let progress = 0, selectedPanel = 0, scrollQueued = false;
-  let rscBlend = 0, corpusBlend = 0, rankBlend = 0, llmBlend = 0, candidateBlend = 0, generationBlend = 0, feedbackBlend = 0, closingBlend = 0, corpusOffset = { x: 0, y: 0, rankY: 0 };
-  let rscLayout = { x: 0, y: 0, baseWidth: 0, baseHeight: 0, width: 0, height: 0 };
+  let rscBlend = 0, corpusBlend = 0, rankBlend = 0, llmBlend = 0, candidateBlend = 0, generationBlend = 0, feedbackBlend = 0, closingBlend = 0;
+  let rscLayout, pullback;
   let data, clips, brain, active, pending, ready = false, loading = false;
   let feedbackBrain, feedbackLoading = false, feedbackError = false;
   let raf = 0, playRequest = 0, lastPaintTime = -1, wordIndex = -1;
@@ -18,7 +24,9 @@
   const scrollHint = createScrollHint();
 
   function syncEncodingSignals() {
-    model.classList.toggle('is-signaling', progress < 2.6 && !reduced.matches && !document.hidden);
+    const animate = !reduced.matches && !document.hidden;
+    model.classList.toggle('is-signaling', progress < 2.6 && animate);
+    model.classList.toggle('is-feeding', corpusBlend === 1 && rankBlend === 0 && animate);
   }
 
   function setControls() {
@@ -35,48 +43,53 @@
   function renderScroll() {
     // Viewport units preserve the opening's pacing as more panels are added.
     progress = Math.max(0, scrollY / Math.max(1, stage.offsetHeight));
-    const blend = clamp((progress - .93) / .38);
-    const boxBlend = clamp((progress - 2.2) / .4);
-    rscBlend = clamp((progress - 3.5) / .8);
-    corpusBlend = clamp((progress - 4.95) / .6);
-    rankBlend = clamp((progress - 6.25) / .65);
-    const locationBlend = clamp((progress - 7.55) / .65);
-    llmBlend = clamp((progress - 8.85) / 1.15);
-    candidateBlend = clamp((progress - 10.65) / .8);
-    generationBlend = clamp((progress - 12.05) / .9);
-    feedbackBlend = clamp((progress - 13.55) / .95);
-    closingBlend = clamp((progress - 15.05) / .85);
-    const closingOut = 1 - clamp(closingBlend / .45);
+    const phase = (start, duration) => reduced.matches ? Number(progress >= start + duration / 2) : clamp((progress - start) / duration);
+    const blend = phase(.86, .58);
+    const boxBlend = phase(2.2, .4);
+    rscBlend = phase(3.5, .8);
+    corpusBlend = phase(4.8, .9);
+    rankBlend = phase(6.12, .92);
+    const locationBlend = phase(7.55, .65);
+    llmBlend = phase(8.85, 1.15);
+    candidateBlend = phase(10.65, .8);
+    generationBlend = phase(12.05, .9);
+    feedbackBlend = phase(13.55, .95);
+    closingBlend = phase(15.05, .85);
+    const closingOut = 1 - smooth(closingBlend, .26, .65);
     const llmContextOpacity = 1 - clamp(candidateBlend / .45);
-    panels[0].style.opacity = 1 - blend;
-    panels[1].style.opacity = blend * (1 - boxBlend);
-    panels[2].style.opacity = clamp((progress - 2.6) / .35) * (1 - clamp(rscBlend / .45));
-    panels[3].style.opacity = clamp((rscBlend - .45) / .55) * (1 - corpusBlend);
-    panels[4].style.opacity = corpusBlend * (1 - clamp(rankBlend / .42));
-    panels[5].style.opacity = clamp((rankBlend - .58) / .42) * (1 - clamp(locationBlend / .42));
-    panels[6].style.opacity = clamp((locationBlend - .42) / .58) * (1 - clamp(llmBlend / .4));
-    panels[7].style.opacity = clamp((llmBlend - .4) / .45) * llmContextOpacity;
-    panels[8].style.opacity = clamp((candidateBlend - .35) / .55) * (1 - clamp(generationBlend / .4));
-    panels[9].style.opacity = clamp((generationBlend - .4) / .5) * (1 - clamp(feedbackBlend / .4));
-    panels[10].style.opacity = clamp((feedbackBlend - .4) / .5) * closingOut;
-    panels[11].style.opacity = clamp((closingBlend - .45) / .55);
-    stage.style.setProperty('--corpus-opacity', corpusBlend * llmContextOpacity);
-    stage.style.setProperty('--rank-progress', rankBlend);
-    stage.style.setProperty('--interactive-legend-opacity', blend * (1 - boxBlend));
-    stage.style.setProperty('--location-progress', reduced.matches ? Number(locationBlend >= .5) : locationBlend * locationBlend * (3 - 2 * locationBlend));
-    stage.style.setProperty('--encoding-box-opacity', 1 - clamp(llmBlend / .4));
-    stage.style.setProperty('--llm-opacity', clamp((llmBlend - .35) / .4) * closingOut);
+    // Keep a single legible heading while the illustration moves underneath it.
+    const enter = t => smooth(t, .46, .85);
+    const leave = t => 1 - smooth(t, .06, .46);
+    panels[0].style.opacity = leave(blend);
+    panels[1].style.opacity = enter(blend) * (1 - boxBlend);
+    panels[2].style.opacity = (reduced.matches ? boxBlend : clamp((progress - 2.6) / .35)) * leave(rscBlend);
+    panels[3].style.opacity = enter(rscBlend) * leave(corpusBlend);
+    panels[4].style.opacity = enter(corpusBlend) * leave(rankBlend);
+    panels[5].style.opacity = enter(rankBlend) * leave(locationBlend);
+    panels[6].style.opacity = enter(locationBlend) * leave(llmBlend);
+    panels[7].style.opacity = smooth(llmBlend, .62, .9) * leave(candidateBlend);
+    panels[8].style.opacity = enter(candidateBlend) * leave(generationBlend);
+    panels[9].style.opacity = enter(generationBlend) * leave(feedbackBlend);
+    // Let the closing heading take over while the feedback diagram is
+    // still in view. Only replace the diagram once the heading is readable.
+    panels[10].style.opacity = enter(feedbackBlend) * (1 - smooth(closingBlend, .02, .32));
+    panels[11].style.opacity = smooth(closingBlend, .32, .58);
+    panels[11].style.setProperty('--paper-reveal', smooth(closingBlend, .62, .94));
+    stage.style.setProperty('--corpus-opacity', smooth(corpusBlend, 0, .3) * llmContextOpacity);
+    stage.style.setProperty('--interactive-legend-opacity', enter(blend) * (1 - boxBlend));
+    stage.style.setProperty('--location-progress', smooth(locationBlend));
+    stage.style.setProperty('--encoding-opacity', leave(llmBlend));
+    stage.style.setProperty('--llm-opacity', smooth(llmBlend, .44, .76) * closingOut);
     stage.style.setProperty('--llm-context-opacity', llmContextOpacity);
     stage.style.setProperty('--llm-output-opacity', clamp((llmBlend - .8) / .2));
-    stage.style.setProperty('--generation-opacity', clamp((generationBlend - .3) / .55) * closingOut);
+    stage.style.setProperty('--generation-opacity', smooth(generationBlend, .5, .83) * closingOut);
     stage.style.setProperty('--generation-input-opacity', clamp((generationBlend - .6) / .3));
     stage.style.setProperty('--stimulus-opacity', clamp((generationBlend - .65) / .35));
-    stage.style.setProperty('--generation-context-opacity', 1 - clamp(feedbackBlend / .35));
-    stage.style.setProperty('--feedback-opacity', clamp((feedbackBlend - .4) / .5) * closingOut);
+    stage.style.setProperty('--generation-context-opacity', 1 - smooth(feedbackBlend, 0, .33));
+    stage.style.setProperty('--feedback-opacity', smooth(feedbackBlend, .59, .92) * closingOut);
     positionDiagram();
     stage.style.setProperty('--context-opacity', 1 - boxBlend);
-    stage.style.setProperty('--brain-opacity', 1 - corpusBlend);
-    $('model-description').style.opacity = clamp((progress - .0475) / .437);
+    $('model-description').style.opacity = phase(.0475, .437);
     const nextPanel = closingBlend >= .5 ? 11 : feedbackBlend >= .5 ? 10 : generationBlend >= .5 ? 9 : candidateBlend >= .5 ? 8 : llmBlend >= .5 ? 7 : locationBlend >= .5 ? 6 : rankBlend >= .5 ? 5 : corpusBlend >= .5 ? 4 : rscBlend >= .5 ? 3 : boxBlend >= .5 ? 2 : blend >= .5 ? 1 : 0;
     $('interactive-legend').setAttribute('aria-hidden', String(nextPanel !== 1));
     if (nextPanel >= 2 && selectedPanel < 2) {
@@ -87,13 +100,13 @@
       element.setAttribute('aria-hidden', String(nextPanel >= 2));
       element.style.pointerEvents = nextPanel >= 2 ? 'none' : '';
     });
-    brainSide.inert = nextPanel >= 4;
-    brainSide.setAttribute('aria-hidden', String(nextPanel >= 4));
+    brainSide.inert = nextPanel >= 7;
+    brainSide.setAttribute('aria-hidden', String(nextPanel >= 7));
     brainSide.style.pointerEvents = nextPanel <= 2 ? 'auto' : 'none';
     $('response-brain').tabIndex = nextPanel <= 2 ? 0 : -1;
     model.style.pointerEvents = nextPanel >= 2 ? 'none' : '';
     target.setAttribute('aria-label', nextPanel >= 2 ? 'Black-box language encoding model' : 'Drop a snippet into the encoding model');
-    corpus.setActive(nextPanel === 4 && rankBlend === 0);
+    corpus.setActive(corpusBlend === 1 && rankBlend === 0 && !reduced.matches);
     corpus.rank(rankBlend);
     target.inert = nextPanel >= 7;
     target.setAttribute('aria-hidden', String(nextPanel >= 7));
@@ -132,23 +145,58 @@
     syncBrainPresentation();
   }
   function positionDiagram() {
-    const amount = reduced.matches ? Number(corpusBlend >= .5) : corpusBlend * corpusBlend * (3 - 2 * corpusBlend);
-    const unfolding = reduced.matches ? Number(rscBlend >= .5) : rscBlend * rscBlend * (3 - 2 * rscBlend);
-    const ranking = reduced.matches ? Number(rankBlend >= .5) : rankBlend * rankBlend * (3 - 2 * rankBlend);
-    const corpusY = corpusOffset.y + (corpusOffset.rankY - corpusOffset.y) * ranking;
-    stage.style.setProperty('--box-shift-x', `${rscLayout.x * unfolding * (1 - amount) + corpusOffset.x * amount}px`);
-    stage.style.setProperty('--box-shift-y', `${rscLayout.y * unfolding * (1 - amount) + corpusY * amount}px`);
-    if (rscLayout.baseWidth) {
-      stage.style.setProperty('--brain-width', `${rscLayout.baseWidth + (rscLayout.width - rscLayout.baseWidth) * unfolding}px`);
-      stage.style.setProperty('--brain-height', `${rscLayout.baseHeight + (rscLayout.height - rscLayout.baseHeight) * unfolding}px`);
-      stage.style.setProperty('--brain-shift-y', `${rscLayout.y * unfolding}px`);
+    if (!pullback) return;
+    const unfold = smooth(rscBlend);
+    // In the stacked layout the map clears each row just before it appears.
+    const retreat = smooth(corpusBlend, 0, pullback.stacked ? .84 : 1);
+    const reveal = smooth(corpusBlend, pullback.stacked ? .12 : 0, 1);
+    const { width, height, baseWidth, baseHeight, modelWidth, boxWidth } = rscLayout;
+    const x = mix(rscLayout.x * unfold, pullback.x, retreat);
+    const y = mix(rscLayout.y * unfold, pullback.y, retreat);
+    const boxScale = mix(1, pullback.boxScale, retreat);
+    const mapScale = mix(1, pullback.mapScale, retreat);
+    const mapX = pullback.mapShift * retreat;
+    // Only unfold resizes WebGL. Pull back with composited transforms on the
+    // full-resolution flatmap and the original box, on the same horizontal axis.
+    model.style.setProperty('--brain-width', `${mix(baseWidth, width, unfold)}px`);
+    model.style.setProperty('--brain-height', `${mix(baseHeight, height, unfold)}px`);
+    model.style.setProperty('--box-shift-x', `${x}px`);
+    model.style.setProperty('--box-scale', boxScale);
+    model.style.setProperty('--map-shift-x', `${mapX}px`);
+    model.style.setProperty('--map-scale', mapScale);
+    model.style.setProperty('--diagram-shift-y', `${y}px`);
+    model.style.setProperty('--rsc-label-opacity', smooth(rscBlend, .76, 1));
+    stage.style.setProperty('--study-heading', `${mix(rscLayout.heading, pullback.heading, smooth(corpusBlend, 0, .5))}px`);
+
+    const shift = pullback.stacked ? 0 : (x - pullback.x) * .8;
+    const source = $('corpus-cloud');
+    source.style.setProperty('--cloud-shift', `${shift}px`);
+    source.style.setProperty('--cloud-reveal', reveal);
+    // Connector coordinates are relative to the original model's left edge
+    // and centerline. The photo has white margins around its visible faces.
+    const boxX = modelWidth / 2 + x, edge = boxWidth * boxScale * .39 + 7;
+    const mapLeft = modelWidth - width / 2 + mapX - width * .44 * mapScale;
+    const toMap = `M${boxX + edge},${y} H${mapLeft - 9}`;
+    // In the stacked layout, follow the bottom of the list as the rows settle.
+    const inputY = pullback.inputY + pullback.inputShiftY * rowAlignment(rankBlend);
+    const endY = y - edge;
+    const toBox = pullback.stacked
+      ? `M${modelWidth * .42},${inputY} C${modelWidth * .42},${mix(inputY, endY, .55)} ${boxX},${mix(inputY, endY, .45)} ${boxX},${endY}`
+      : `M${pullback.inputX + shift},${y} H${boxX - edge}`;
+    connectModel('rsc-link', toMap, smooth(rscBlend, .8, 1));
+    connectModel('corpus-link', toBox, smooth(reveal, .79, 1));
+  }
+  function connectModel(id, path, opacity) {
+    const group = $(id);
+    group.style.opacity = opacity;
+    if (opacity && group.firstElementChild.getAttribute('d') !== path) {
+      for (const wire of group.children) wire.setAttribute('d', path);
     }
-    stage.style.setProperty('--rsc-label-opacity', clamp((rscBlend - .8) / .2));
   }
   function syncBrainPresentation() {
     if (!brain) return;
-    const amount = reduced.matches ? Number(rscBlend >= .5) : rscBlend;
-    brain.setUnfold(amount, reduced.matches ? amount : clamp((rscBlend - .2) / .8));
+    const amount = rscBlend;
+    brain.setUnfold(amount, clamp((rscBlend - .2) / .8));
     if (amount > 0) $('response-brain').setAttribute('aria-label', 'Cortical surface unfolding into a flatmap, with retrosplenial cortex highlighted in both hemispheres.');
     else $('response-brain').setAttribute('aria-label', 'Rotatable 3D brain showing the model’s prediction. Drag or use arrow keys to rotate. Home resets the view.');
   }
@@ -502,16 +550,13 @@
     const scene = $('corpus-scene'), source = $('corpus-cloud'), stream = $('corpus-stream');
     const entries = [...source.querySelectorAll('[data-corpus-id]')];
     const cloudLabel = source.getAttribute('aria-label');
-    const sizes = [.9, 1.1, 1, .95, 1.2, 1.05, .85, 1.15];
+    const sizes = [.92, 1.08, 1, .95, 1.12, 1.05, .91, 1.1];
     // Editorial annotations identify place words in the existing snippets.
     // They do not affect prediction scores, ranking, or the original text.
     const locationTerms = /\b(town square|way home|lake|bridge|station|path|woods|harbor|hall|library|hills|bakery|riverbank|courtyard|room|garden)\b/g;
     entries.forEach((entry, i) => {
       entry.className = `corpus-snippet s${i % 10 + 1}`;
-      entry.classList.toggle('mobile-extra', i >= 32);
-      entry.classList.toggle('tiny-extra', i >= 28);
       entry.setAttribute('aria-hidden', 'true');
-      entry.style.setProperty('--size', sizes[i % sizes.length]);
       entry.style.setProperty('--drift-duration', `${9 + i % 7}s`);
       entry.style.setProperty('--drift-delay', `${-i * 1.7}s`);
       entry.style.setProperty('--drift-x', `${2 + i % 3}px`);
@@ -528,12 +573,11 @@
       }
     });
     let visible = [], flights = [], cursor = 0, untilNext = 0, isActive = false;
-    let sorted, geometry, startPositions, requestedRank = 0;
+    let sorted, geometry, startPositions, requestedRank = 0, lastLlmBlend = 0;
     let llmConnections = [];
     let outputShift = { x: 0, y: 0 };
     const scoreById = new Map(), rankById = new Map();
     let positiveMax = 1, negativeMax = 1;
-    const mix = (a, b, t) => a + (b - a) * t;
     function responseColor(score) {
       const neutral = [112, 112, 112], extreme = score >= 0 ? [179, 49, 56] : [39, 100, 159];
       const strength = clamp(Math.abs(score) / (score >= 0 ? positiveMax : negativeMax));
@@ -595,53 +639,122 @@
       });
       startPositions = null;
     }
+    // Mix high and low responses across the cloud so its layout doesn't
+    // give away the pattern. Both members of a row swap sides together.
+    const swapRow = row => [1, 3, 4, 6].includes(row % 8);
+    function layoutStudy(baseCenter, narrow, compact) {
+      const { modelWidth, boxWidth, width, height } = rscLayout;
+      const h = stage.clientHeight;
+      const landscape = h <= 500 && innerWidth >= 560;
+      const stacked = !landscape && (narrow || (modelWidth < 840 && h >= 780));
+      const sideMargin = (scene.clientWidth - modelWidth) / 2;
+      const sourceWidth = stacked ? scene.clientWidth : sideMargin + modelWidth * .46;
+      const boxSize = Math.min(boxWidth * .85, stacked ? modelWidth * .185 : modelWidth * .126);
+      const mapWidth = stacked ? Math.min(width * .76, narrow ? 230 : 306) : Math.min(width * .85, modelWidth * .33);
+      const pairHeight = stacked ? Math.max(mapWidth / 2, boxSize) : 0;
+      const pairGap = stacked ? (compact ? 28 : 42) : 0;
+
+      // Start centered on the map, then make room for the tallest list and
+      // heading so the diagram stays still through sorting and underlining.
+      const titleHeight = Math.max(...[$('corpus-title'), $('ranking-title'), $('location-title')].map(el => el.offsetHeight));
+      const gap = landscape ? 10 : compact ? 16 : h <= 800 || stacked ? 26 : 40;
+      const topMargin = landscape ? 36 : compact ? 44 : 52;
+      const bottomMargin = landscape ? 42 : narrow ? (innerWidth <= 370 ? 26 : 76) : 58;
+      const rscTitleHeight = $('rsc-title').offsetHeight;
+      const mapHeight = Math.max(height, target.offsetHeight);
+      const rscTop = Math.max(topMargin, (h - rscTitleHeight - gap - mapHeight) / 2);
+      rscLayout.heading = rscTop + rscTitleHeight / 2;
+      rscLayout.y = rscTop + rscTitleHeight + gap + mapHeight / 2 - baseCenter;
+      const available = Math.max(100, h - topMargin - bottomMargin - titleHeight - gap - pairGap - pairHeight);
+      // Keep all 48 when they fit. The shorter selections include every
+      // location and retain each snippet's original rank in the full set.
+      const count = available >= 384 ? entries.length : available >= 298 ? 32 : 28;
+      visible = entries.slice(0, count);
+      entries.forEach((entry, i) => { entry.hidden = i >= count; });
+      const rows = Math.ceil(visible.length / 2), columnWidth = sourceWidth / 2;
+      const widths = new Map(visible.map(entry => [entry, entry.getBoundingClientRect().width / parseFloat(getComputedStyle(entry).fontSize)]));
+      const longest = Math.max(...widths.values());
+      const fontSize = Math.min(narrow ? 16 : 19, (columnWidth - 28) / longest, Math.max(11, available / rows / 1.29));
+      const rowHeight = Math.max(fontSize * 1.25, Math.min(fontSize * 1.36, available / rows));
+      const fullHeight = rows * rowHeight;
+      const rankHeight = Math.min(fullHeight, available);
+      const rankInset = Math.max(24, (columnWidth - fontSize * longest + 20) / 2);
+
+      // The wider cloud has a middle lane. In each lane destination rows
+      // increase, so neighboring snippets never overtake each other vertically.
+      const lanes = count === 48 && sourceWidth >= 3 * (longest * 13 + 10) ? 3 : 2;
+      const laneWidth = sourceWidth / lanes, laneRows = Math.ceil(visible.length / lanes);
+      const cloudStep = Math.min(available / laneRows, lanes === 3 ? 32 : narrow ? 26 : 28);
+      const cloudHeight = cloudStep * laneRows;
+      const cloudSize = Math.min(narrow ? 15.5 : 18, cloudStep / 1.36);
+      const ordered = (sorted || entries).filter(entry => widths.has(entry));
+      const lanesByRow = Array.from({ length: lanes }, () => []);
+      ordered.forEach((entry, i) => {
+        const column = Math.floor(i / rows), row = i % rows;
+        const side = swapRow(row) ? 1 - column : column;
+        const middle = row % 3 === (side + Math.floor(row / 3)) % 3;
+        const lane = lanes === 2 ? side : middle ? 1 : side * 2;
+        lanesByRow[lane].push({ entry, row, i });
+      });
+      lanesByRow.forEach((items, lane) => {
+        items.sort((a, b) => a.row - b.row).forEach(({ entry, i }, j) => {
+          const factor = widths.get(entry);
+          const size = Math.min(cloudSize * sizes[i % sizes.length], (laneWidth - 11) / factor, cloudStep / 1.28);
+          const slack = laneWidth - factor * size;
+          const x = lane * laneWidth + slack / 2 + Math.sin(i * 7.3) * (slack / 2 - 6);
+          const y = (j + .5) * cloudStep - size * .6 + Math.cos(i * 3.8) * Math.max(0, (cloudStep - size * 1.2) / 2 - 2);
+          entry.style.setProperty('--start-x', `${x}px`);
+          entry.style.setProperty('--start-y', `${y}px`);
+          entry.style.setProperty('--start-size', `${size}px`);
+          // Reveal from the model outwards as the lanes enter the viewport.
+          const arrival = stacked ? .25 + .5 * j / laneRows : .78 - .19 * lane + .03 * j / laneRows;
+          entry.style.setProperty('--arrival', arrival);
+        });
+      });
+      source.style.width = `${sourceWidth}px`;
+      source.style.setProperty('--cloud-height', `${cloudHeight}px`);
+      source.style.setProperty('--drift-scale', clamp((cloudStep - 16) / 12));
+      const graphicHeight = Math.max(cloudHeight, rankHeight);
+      const total = graphicHeight + pairGap + pairHeight;
+      const top = topMargin + Math.max(0, available - graphicHeight) / 2;
+      const drawingTop = top + titleHeight + gap;
+      const center = drawingTop + graphicHeight / 2;
+      const pairY = stacked ? drawingTop + total - pairHeight / 2 : center;
+      stage.style.setProperty('--corpus-center', `${center}px`);
+      pullback = {
+        stacked, sourceWidth, heading: top + titleHeight / 2,
+        x: modelWidth * (stacked ? -.255 : .07), y: pairY - baseCenter,
+        boxScale: boxSize / boxWidth, mapScale: mapWidth / width,
+        mapShift: width / 2 - modelWidth * (stacked ? .31 : .18),
+        inputX: sourceWidth - sideMargin + 6, inputY: center + cloudHeight / 2 + 5 - baseCenter,
+        inputShiftY: (rankHeight - cloudHeight) / 2
+      };
+      return { center, cloudHeight, rankHeight, fullHeight, rows, columnWidth, rankInset, fontSize, rowHeight, longest, ordered, landscape };
+    }
     function layout(baseCenter) {
       reset(); restoreCloud();
       // Measure the original output typography before deriving the later input.
       $('llm-explanation').style.removeProperty('--explanation-width');
       $('llm-explanation').style.removeProperty('--explanation-font');
-      visible = entries.filter(entry => entry.offsetWidth > 0);
-      const graphicHeight = Math.max(source.offsetHeight, target.offsetHeight);
-      const titleHeight = $('corpus-title').offsetHeight, gap = innerWidth <= 700 ? 32 : 48;
-      const top = Math.max(46, (stage.clientHeight - titleHeight - gap - graphicHeight) / 2);
-      const center = top + titleHeight + gap + graphicHeight / 2;
-      const shift = scene.clientWidth * .34;
-      stage.style.setProperty('--corpus-title-top', `${top}px`);
-      stage.style.setProperty('--corpus-center', `${center}px`);
-      const linkStart = source.offsetWidth + 12;
-      const boxLeft = scene.clientWidth / 2 + shift - target.offsetWidth / 2;
-      $('corpus-link').style.left = `${linkStart}px`;
-      $('corpus-link').style.width = `${Math.max(0, boxLeft - linkStart - 10)}px`;
       const narrow = innerWidth <= 700, compact = narrow && stage.clientHeight <= 730;
-      const columns = narrow ? 1 : 2, rows = Math.ceil(visible.length / columns);
-      const columnWidth = source.clientWidth / columns;
-      const longest = Math.max(...visible.map(entry => entry.offsetWidth / parseFloat(getComputedStyle(entry).fontSize)));
-      const fontSize = Math.min(narrow ? (compact ? 11 : 13) : (stage.clientHeight <= 800 ? 17 : 19), (columnWidth - 34) / longest);
-      const rowHeight = Math.max(compact ? 14 : narrow ? 17 : 21, fontSize * 1.35);
-      const rankTitleHeight = $('ranking-title').offsetHeight, rankGap = compact ? 24 : gap;
-      const fullHeight = rows * rowHeight;
-      // Centered desktop navigation needs a clear footer below the ranked list.
-      const rankFooter = narrow ? 70 : 120;
-      const rankHeight = Math.min(fullHeight, Math.max(rowHeight * 3, stage.clientHeight - rankFooter - rankTitleHeight - rankGap));
-      const rankTop = Math.max(46, (stage.clientHeight - rankTitleHeight - rankGap - rankHeight) / 2);
-      const rankCenter = rankTop + rankTitleHeight + rankGap + rankHeight / 2;
-      stage.style.setProperty('--ranking-title-top', `${rankTop}px`);
-      const llmFontSize = Math.min(narrow ? (compact ? 16 : 18) : 25, (source.clientWidth * (narrow ? 1 : .62) - 40) / longest);
-      const llmRowHeight = compact ? 22 : narrow ? 28 : llmFontSize * 1.55;
+      const study = layoutStudy(baseCenter, narrow, compact);
+      const llmStacked = narrow && !study.landscape;
+      const llmFontSize = Math.min(study.landscape || compact ? 16 : narrow ? 18 : 25, (scene.clientWidth * (llmStacked ? .62 : .385) - 32) / study.longest);
+      const llmRowHeight = study.landscape ? 20 : compact ? 22 : narrow ? 28 : llmFontSize * 1.55;
       const llmInputHeight = llmRowHeight * 10;
       const outputHeight = $('llm-explanation').offsetHeight, outputGap = compact ? 24 : 36;
-      const promptGap = compact ? 24 : narrow ? 28 : 38;
+      const promptGap = compact || study.landscape ? 24 : narrow ? 28 : 38;
       const promptAbove = $('llm-node').offsetHeight / 2 + promptGap;
       const promptTopPad = Math.max(0, promptAbove + $('llm-prompt').offsetHeight - llmInputHeight / 2);
-      const llmGraphicHeight = (narrow ? llmInputHeight + outputGap + outputHeight : Math.max(llmInputHeight, $('llm-node').offsetHeight)) + promptTopPad;
-      const llmTitleHeight = $('llm-title').offsetHeight, llmGap = compact ? 24 : narrow ? 32 : 56;
-      const llmTop = Math.max(46, (stage.clientHeight - llmTitleHeight - llmGap - llmGraphicHeight) / 2);
+      const llmGraphicHeight = (llmStacked ? llmInputHeight + outputGap + outputHeight : Math.max(llmInputHeight, $('llm-node').offsetHeight)) + promptTopPad;
+      const llmTitleHeight = $('llm-title').offsetHeight, llmGap = study.landscape ? 18 : compact ? 24 : narrow ? 32 : 56;
+      const llmTop = Math.max(study.landscape ? 30 : 46, (stage.clientHeight - llmTitleHeight - llmGap - llmGraphicHeight) / 2);
       const llmCenter = llmTop + llmTitleHeight + llmGap + promptTopPad + llmInputHeight / 2;
       stage.style.setProperty('--llm-title-top', `${llmTop}px`);
       stage.style.setProperty('--llm-center', `${llmCenter}px`);
       stage.style.setProperty('--llm-prompt-y', `${-promptAbove}px`);
       const networkHeight = $('llm-network').getBoundingClientRect().height;
-      const llmOutputY = narrow ? llmInputHeight / 2 + outputGap + outputHeight / 2 : -($('llm-node').offsetHeight - networkHeight) / 2;
+      const llmOutputY = llmStacked ? llmInputHeight / 2 + outputGap + outputHeight / 2 : -($('llm-node').offsetHeight - networkHeight) / 2;
       stage.style.setProperty('--llm-output-y', `${llmOutputY}px`);
       stage.style.setProperty('--llm-links-top', `${-llmInputHeight / 2}px`);
       stage.style.setProperty('--llm-links-height', `${llmGraphicHeight}px`);
@@ -693,16 +806,17 @@
       stage.style.setProperty('--feedback-title-top', `${feedbackTop}px`);
       stage.style.setProperty('--feedback-brain-top', `${feedbackCenter - feedbackBrainHeight / 2}px`);
       $('feedback-links').setAttribute('viewBox', `0 0 ${scene.clientWidth} ${stage.clientHeight}`);
-      geometry = { center, rankCenter, cloudHeight: source.offsetHeight, rankHeight, fullHeight, columns, rows, columnWidth, fontSize, rowHeight, llmCenter, llmInputHeight, llmFontSize, llmRowHeight, explanationShiftX, explanationShiftY, explanationWidth, explanationFont, inputWidth, inputFont, inputShiftX, inputShiftY, feedbackInputWidth, feedbackInputShiftY, stimulusShiftX, stimulusShiftY, narrow, compact };
+      geometry = { ...study, llmCenter, llmInputHeight, llmFontSize, llmRowHeight, explanationShiftX, explanationShiftY, explanationWidth, explanationFont, inputWidth, inputFont, inputShiftX, inputShiftY, feedbackInputWidth, feedbackInputShiftY, stimulusShiftX, stimulusShiftY, narrow, compact };
       rank(requestedRank);
-      return { x: shift, y: center - baseCenter, rankY: rankCenter - baseCenter };
     }
     function rank(amount) {
+      const listChanged = amount !== requestedRank || llmBlend !== lastLlmBlend;
       requestedRank = amount;
+      lastLlmBlend = llmBlend;
       if (!geometry || !sorted) return;
-      const centering = reduced.matches ? Number(candidateBlend >= .5) : candidateBlend * candidateBlend * (3 - 2 * candidateBlend);
-      const generating = reduced.matches ? Number(generationBlend >= .5) : generationBlend * generationBlend * (3 - 2 * generationBlend);
-      const feedback = reduced.matches ? Number(feedbackBlend >= .5) : feedbackBlend * feedbackBlend * (3 - 2 * feedbackBlend);
+      const centering = smooth(candidateBlend, .13, .89);
+      const generating = smooth(generationBlend, .04, .72);
+      const feedback = smooth(feedbackBlend, .12, .77);
       outputShift = {
         x: mix(geometry.explanationShiftX * centering, geometry.inputShiftX, generating),
         y: mix(mix(geometry.explanationShiftY * centering, geometry.inputShiftY, generating), geometry.feedbackInputShiftY, feedback)
@@ -712,19 +826,21 @@
       $('llm-explanation').style.setProperty('--explanation-shift-x', `${outputShift.x}px`);
       $('llm-explanation').style.setProperty('--explanation-shift-y', `${outputShift.y}px`);
       $('llm-explanation').style.setProperty('--explanation-line-align', geometry.narrow ? 1 : centering);
-      const t = reduced.matches ? Number(amount >= .5) : amount * amount * (3 - 2 * amount);
-      const focusing = clamp((llmBlend - .1) / .75);
-      const focus = reduced.matches ? Number(llmBlend >= .5) : focusing * focusing * (3 - 2 * focusing);
-      stage.style.setProperty('--corpus-center', `${mix(mix(geometry.center, geometry.rankCenter, t), geometry.llmCenter, focus)}px`);
+      const alignRows = rowAlignment(amount);
+      const colored = smooth(amount, .3, .95), focus = smooth(llmBlend, .32, .75);
+      stage.style.setProperty('--corpus-center', `${mix(geometry.center, geometry.llmCenter, focus)}px`);
       const reading = llmBlend >= .55 && candidateBlend < 1 && !reduced.matches;
       source.classList.toggle('is-reading', reading); $('llm-scene').classList.toggle('is-reading', reading);
       $('generation-scene').classList.toggle('is-reading', generationBlend >= .6 && feedbackBlend < .35 && !reduced.matches);
       $('generation-output').style.setProperty('--stimulus-shift-x', `${geometry.stimulusShiftX * feedback}px`);
       $('generation-output').style.setProperty('--stimulus-shift-y', `${geometry.stimulusShiftY * feedback}px`);
       $('feedback-scene').classList.toggle('is-active', feedbackBlend >= .85 && closingBlend < .45 && !reduced.matches);
-      if (generationBlend > 0) connectGeneration();
-      if (feedbackBlend > 0) connectFeedback();
-      if (t === 0) { restoreCloud(); return; }
+      if (generationBlend > 0 && feedbackBlend < .33) connectGeneration();
+      if (feedbackBlend > 0 && closingBlend < .65) connectFeedback();
+      if (amount === 0) { restoreCloud(); return; }
+      // Once the rows have settled, underlining and later panels don't
+      // need to rewrite every snippet or measure the network connections.
+      if (startPositions && !listChanged) return;
       if (!startPositions) {
         reset();
         startPositions = new Map(visible.map(entry => {
@@ -746,21 +862,33 @@
           entry.title = `Predicted RSC response: ${score.toFixed(2)}`;
         });
       }
-      source.style.height = `${mix(mix(geometry.cloudHeight, geometry.rankHeight, t), geometry.llmInputHeight, focus)}px`;
-      const scrolling = t === 1 && llmBlend === 0 && geometry.fullHeight > geometry.rankHeight;
+      source.style.height = `${mix(mix(geometry.cloudHeight, geometry.rankHeight, alignRows), geometry.llmInputHeight, focus)}px`;
+      const scrolling = amount === 1 && llmBlend === 0 && geometry.fullHeight > geometry.rankHeight;
       source.style.overflow = scrolling ? 'hidden auto' : 'visible';
-      if (scrolling) source.tabIndex = 0; else { source.removeAttribute('tabindex'); source.scrollTop = 0; }
+      if (scrolling) source.tabIndex = 0;
+      else if (source.hasAttribute('tabindex')) { source.removeAttribute('tabindex'); source.scrollTop = 0; }
       source.setAttribute('aria-label', llmBlend >= .5 ? 'The ten snippets with the highest predicted RSC responses, used as input to the LLM.' : 'Snippets ranked from higher predicted RSC activation in red to lower predicted activation in blue.');
-      sorted.filter(entry => startPositions.has(entry)).forEach((entry, i) => {
+      geometry.ordered.forEach((entry, i) => {
         const start = startPositions.get(entry), column = Math.floor(i / geometry.rows), row = i % geometry.rows;
-        const endX = column * geometry.columnWidth + 26, endY = row * geometry.rowHeight;
-        const color = responseColor(scoreById.get(entry.dataset.corpusId)).map((value, j) => Math.round(mix(start.color[j], value, t)));
+        const rowProgress = amount - .30 * row / geometry.rows;
+        const alignColumns = smooth(rowProgress, .37, .61);
+        // Give each phrase half a row just before a pair crosses.
+        const pass = swapRow(row) ? smooth(rowProgress, .3, .41) * (1 - smooth(rowProgress, .55, .64)) : 0;
+        const endX = column * geometry.columnWidth + geometry.rankInset;
+        const endY = (row + .5) * geometry.rowHeight;
+        const color = responseColor(scoreById.get(entry.dataset.corpusId)).map((value, j) => Math.round(mix(start.color[j], value, colored)));
         const position = rankById.get(entry.dataset.corpusId), isInput = position <= 10;
-        const inputY = (position - 1) * geometry.llmRowHeight + (geometry.llmRowHeight - geometry.llmFontSize * 1.2) / 2;
-        const x = mix(mix(start.x, endX, t), 26, isInput ? focus : 0);
-        const y = mix(mix(start.y, endY, t), inputY, isInput ? focus : 0);
-        entry.style.transform = `translate3d(${x}px,${y}px,0)`;
-        entry.style.fontSize = `${mix(mix(start.fontSize, geometry.fontSize, t), geometry.llmFontSize, isInput ? focus : 0)}px`;
+        const inputY = (position - .5) * geometry.llmRowHeight;
+        const x = mix(mix(start.x, endX, alignColumns), 26, isInput ? focus : 0);
+        // Shrink wide text before closing up the rows. Only grow it once
+        // it has the space of a full column.
+        const resize = start.fontSize > geometry.fontSize ? alignRows : alignColumns;
+        const size = mix(mix(start.fontSize, geometry.fontSize, resize), geometry.llmFontSize, isInput ? focus : 0);
+        const y = mix(mix(start.y + start.fontSize * .6, endY, alignRows), inputY, isInput ? focus : 0) - size * .6;
+        const lift = (column ? 1 : -1) * pass * geometry.rowHeight / 4;
+        entry.style.transform = `translate3d(${x}px,${y + lift}px,0) scale(${1 - pass * .43})`;
+        entry.style.setProperty('--rank-progress', smooth(rowProgress, .61, .71));
+        entry.style.fontSize = `${size}px`;
         entry.style.color = `rgb(${color.join(',')})`;
         entry.style.opacity = isInput || llmBlend === 0 ? '' : 1 - clamp(llmBlend / .35);
         entry.style.visibility = !isInput && llmBlend >= .35 ? 'hidden' : '';
@@ -787,7 +915,7 @@
       const outputRect = $('llm-explanation').getBoundingClientRect();
       const output = { left: outputRect.left - outputShift.x, top: outputRect.top - outputShift.y, width: outputRect.width, height: outputRect.height };
       let path;
-      if (innerWidth <= 700) {
+      if (geometry.narrow && !geometry.landscape) {
         const x = node.left + node.width / 2 - svg.left, y = $('llm-node').getBoundingClientRect().bottom + 10 - svg.top;
         const toX = output.left + output.width / 2 - svg.left, toY = output.top - 12 - svg.top;
         path = `M${x},${y} L${toX},${toY}`;
@@ -863,9 +991,10 @@
           stream.append(node); entry.classList.add('is-in-flight');
           flights.push({ entry, node, x: rect.x + rect.width / 2 - origin.x, y: rect.y + rect.height / 2 - origin.y, elapsed: 0, duration: 2.8 + cursor % 4 * .2 });
         }
-        untilNext = innerWidth <= 700 ? .9 : .5;
+        untilNext = pullback.stacked ? 1.2 : .85;
       }
-      const endX = box.x + box.width * .3 - origin.x, endY = box.y + box.height / 2 - origin.y;
+      const endX = box.x + box.width * (pullback.stacked ? .5 : .3) - origin.x;
+      const endY = box.y + box.height * (pullback.stacked ? .25 : .5) - origin.y;
       for (let i = flights.length - 1; i >= 0; i--) {
         const f = flights[i]; f.elapsed += dt;
         const t = clamp(f.elapsed / f.duration), u = 1 - t;
@@ -873,8 +1002,8 @@
         const x = u * u * u * f.x + 3 * u * u * t * (f.x + distance * .42) + 3 * u * t * t * (endX - distance * .18) + t * t * t * endX;
         const y = f.y + (endY - f.y) * t * t * (3 - 2 * t);
         f.node.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) translate(-50%,-50%) scale(${1 - .45 * t * t})`;
-        const clearingCloud = clamp((x - source.offsetWidth + 40) / 100);
-        f.node.style.opacity = (.12 + .73 * clearingCloud) * (1 - clamp((t - .78) / .22));
+        const clearingCloud = pullback.stacked ? (y - geometry.cloudHeight / 2 + 16) / 35 : (x - pullback.sourceWidth + 40) / 75;
+        f.node.style.opacity = (.08 + .77 * clamp(clearingCloud)) * (1 - smooth(t, .8, 1));
         if (t === 1) { f.node.remove(); f.entry.classList.remove('is-in-flight'); flights.splice(i, 1); }
       }
     }
@@ -930,18 +1059,14 @@
     const titleTop = boxTop - $('black-box-title').offsetHeight - (compact ? 28 : 48);
     stage.style.setProperty('--black-box-title-top', `${Math.max(46, titleTop)}px`);
     const narrow = innerWidth <= 700;
-    const width = narrow ? model.clientWidth - target.offsetWidth - 16 : Math.min(760, model.clientWidth * .67);
-    const height = Math.min(340, Math.max(compact ? 132 : 180, width * .55));
-    const rscTitleHeight = $('rsc-title').offsetHeight, rscGap = narrow ? 32 : 40;
-    const rscTop = Math.max(46, (stage.clientHeight - rscTitleHeight - rscGap - Math.max(height, target.offsetHeight)) / 2);
-    const center = rscTop + rscTitleHeight + rscGap + Math.max(height, target.offsetHeight) / 2;
+    const modelWidth = model.clientWidth;
+    const width = Math.min(715, modelWidth * .66, stage.clientHeight * .96);
+    const height = Math.max(compact ? 116 : 162, width * .5);
     rscLayout = {
-      baseWidth, baseHeight: model.offsetHeight, width, height,
-      x: narrow ? -(model.clientWidth / 2 - target.offsetWidth / 2 - 4) : -model.clientWidth * .29,
-      y: center - modelTop - model.offsetHeight / 2
+      baseWidth, baseHeight: model.offsetHeight, width, height, modelWidth, boxWidth: target.offsetWidth,
+      x: -modelWidth * (narrow ? .34 : .29)
     };
-    stage.style.setProperty('--rsc-title-top', `${rscTop}px`);
-    corpusOffset = corpus.layout(modelTop + model.offsetHeight / 2);
+    corpus.layout(modelTop + model.offsetHeight / 2);
     positionDiagram();
   }
   function measureCloud() {
