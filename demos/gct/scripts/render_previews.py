@@ -1,4 +1,4 @@
-"""Export the tutorial's three initial views directly from its WebGL renderer."""
+"""Export the tutorial's fixed views directly from its WebGL renderer."""
 import base64
 from pathlib import Path
 
@@ -28,8 +28,13 @@ with sync_playwright() as playwright:
         document.body.append(canvas, second);
         resize(canvas, 520, 520);
         const view = new BrainView(canvas, geometry, data);
-        view.paint(data.snippets.find(s => s.id === 'places').whole);
-        const opening = capture(canvas);
+        // Browsers without WebGL use the same whole-snippet predictions as
+        // reduced-motion playback. Each view is only fetched on selection.
+        const images = {};
+        for (const snippet of data.snippets) {
+            view.paint(snippet.whole);
+            images[snippet.id === 'places' ? 'opening' : snippet.id] = capture(canvas);
+        }
 
         await view.prepareUnfold();
         resize(canvas, 1080, Math.round(1080 * anatomy.flatSize[1] / anatomy.flatSize[0]));
@@ -40,7 +45,7 @@ with sync_playwright() as playwright:
         resize(second, 624, 480);
         const feedback = createFeedbackBrain(second, () => {}, paragraph, geometry);
         feedback.paint(paragraph.whole);
-        return { opening, flatmap, feedback: capture(second) };
+        return { ...images, flatmap, feedback: capture(second) };
     }""")
     for name, payload in images.items():
         path = ROOT / 'assets' / f'brain-{name}.webp'

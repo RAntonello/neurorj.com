@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { BrainView } from './brain3d.js?v=9a8fba918d';
+import { BrainView } from './brain3d.js?v=5ce10b2aeb';
 
 export function createFeedbackBrain(canvas, annotate, data, source) {
   // Open the sulci slightly so the functional RSC mask is visible from the

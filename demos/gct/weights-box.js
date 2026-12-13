@@ -1,3 +1,5 @@
+import { loadBinary } from './binary.js?v=dc7d1d8202';
+
 (() => {
   'use strict';
   const panel = document.getElementById('black-box-panel');
@@ -138,7 +140,7 @@
   function layout() {
     const stageRect = stage.getBoundingClientRect(), rect = inside.getBoundingClientRect();
     if (!rect.width) return;
-    const unit = rect.width / 640, narrow = innerWidth <= 700;
+    const unit = rect.width / 640, narrow = getComputedStyle(panel).display === 'grid';
     const faceY = rect.top - stageRect.top + toImage(.5, .5)[1] * unit;
     const diagram = document.getElementById('shared-model').getBoundingClientRect();
     // The lens sits in the input's empty column, clear of the fully open door,
@@ -150,11 +152,14 @@
     lensCenter = { x: doorLeft - gap - lensSize / 2, y: faceY };
     lens.style.width = lens.style.height = `${lensSize}px`;
     lens.style.transform = `translate(${lensCenter.x - lensSize / 2}px, ${lensCenter.y - lensSize / 2}px)`;
-    const captionTop = Math.max(diagram.bottom, lensCenter.y + lensSize / 2) - stageRect.top + (narrow ? 22 : 34);
-    caption.style.top = `${captionTop}px`;
+    // Phones center the caption with the title in the panel's grid.
+    if (!narrow) {
+      const bottom = Math.max(diagram.bottom - stageRect.top, lensCenter.y + lensSize / 2);
+      caption.style.top = `${bottom + 34}px`;
+    }
     const size = Math.round(lensSize * (devicePixelRatio || 1));
     const canvas = lens.querySelector('canvas');
-    if (canvas.width !== size) { canvas.width = canvas.height = size; }
+    if (canvas.width !== size) { canvas.width = canvas.height = size; paintLens(); }
     paintPointer();
   }
 
@@ -226,10 +231,7 @@
     loading = (async () => {
       const [meta, buffer] = await Promise.all([
         fetch('encoding-weights.json').then(response => { if (!response.ok) throw Error('The weights could not load.'); return response.json(); }),
-        fetch('encoding-weights.bin.gz').then(response => {
-          if (!response.ok) throw Error('The weights could not load.');
-          return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-        })
+        loadBinary('encoding-weights.bin.gz')
       ]);
       const values = new Int16Array(buffer);
       if (values.length !== meta.rows * meta.columns || !(meta.scale > 0)) throw Error('The weights could not be read.');
@@ -257,6 +259,7 @@
   // Fetch the weights before the reader reaches the panel.
   addEventListener('scroll', () => { if (scrollY > stage.offsetHeight * 1.3) load(); }, { passive: true });
   addEventListener('resize', () => { paintedSize = 0; if (panelOpacity > 0) { paintInside(); layout(); } });
+  document.fonts.addEventListener('loadingdone', () => { if (panelOpacity > 0) layout(); });
   document.addEventListener('visibilitychange', schedule);
   reduced.addEventListener('change', () => { sync(); if (weights) paintLens(); });
   new MutationObserver(sync).observe(panel, { attributes: true, attributeFilter: ['style'] });

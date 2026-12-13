@@ -3,9 +3,10 @@
 Twelve frameless panels on white introduce the encoding model, a draggable
 language playground, the difficulty of understanding black boxes, retrosplenial
 cortex (RSC), feeding many text snippets into a model, and ranking its predicted
-RSC responses, the location pattern among the top snippets, and an LLM explanation. A single
-horizontal model diagram stays fixed through the first two panels. Each heading
-fades away before the next appears. The playground's instruction ends with
+RSC responses, the location pattern among the top snippets, and an LLM explanation.
+The opening and playground share a single horizontal diagram. On phones it moves
+as the description and snippets appear so each frame stays vertically centered.
+Each heading fades away before the next appears. The playground's instruction ends with
 a **Try your own text** link, which opens the language-to-brain demo at
 `/demos/brain/` in a new tab, leaving the tutorial in place. On the third panel, its input, arrows,
 and playback controls fade out while the box and rotatable brain remain visible.
@@ -114,8 +115,10 @@ The opening “Scroll down” hint appears immediately and stays visible on that
 panel. On later panels except the last, it fades in after 30 seconds of visible
 time. Changing panels resets the timer; scrolling dismisses a visible later-panel
 hint, and time in a hidden tab does not count. Clicking the
-hint advances the storyboard, including the opening description. On small screens
-the opening hint uses its empty cloud space if the lower text leaves no room.
+hint advances the storyboard, including the opening description. On phones
+the opening hint stays below the diagram and description. The stage uses the
+small viewport height to measure scroll progress and centers itself in the
+visible viewport as the browser toolbar moves.
 Scrolling also reveals the opening description. The first two panels use the
 same brain canvas, preserving its rotation and response across the transition. Serve the
 site root and open `/demos/gct/`; there is no build step.
@@ -301,8 +304,12 @@ curvature shades. Source vertex-label SHA-256:
 
 `brain3d.js` uses locally vendored Three.js 0.169.0 and OrbitControls (MIT license
 in `vendor/THREE-LICENSE.txt`) and the meshoptimizer 1.3.0 decoder (MIT license
-in `vendor/MESHOPT-LICENSE.txt`). Interactive rendering uses WebGL 2, WebAssembly
-and `DecompressionStream`. Fonts have system fallbacks.
+in `vendor/MESHOPT-LICENSE.txt`). Interactive rendering uses WebGL 2. If the
+browser cannot run the WebAssembly decoder, the meshoptimizer JavaScript
+reference decoder reads the same assets. `binary.js` checks for a gzip header
+before unpacking the bytes. It uses `DecompressionStream` first and loads
+fflate 0.8.3 only if needed (MIT license in `vendor/FFLATE-LICENSE.txt`).
+Fonts have system fallbacks.
 
 ### Loading the brain
 
@@ -314,6 +321,12 @@ display kernel. The 1.67 MB `assets/brain-morphs.bin.gz` loads after the first
 render and adds inflation and unfolding to that same mesh. The feedback view
 reuses its attributes. The ranking reads just the text, IDs and RSC scores
 from `assets/corpus-scores.json` independently of these downloads.
+
+The timed transcript in `audio/timings.json` lets the reader play snippets
+while the surface and per-word predictions load. Each selection displays its
+own whole-snippet prediction until the live view is ready. If 3D is unavailable,
+the fixed views and audio keep working. **Retry 3D** restores the live view at
+the current playback position when the model becomes available.
 
 `scripts/pack_brain.mjs` derives the browser files from the original exports.
 It reorders vertices within each hemisphere, encodes coordinates in steps of
@@ -334,7 +347,11 @@ python3 scripts/render_previews.py
 ```
 
 Only the offline packer needs the npm package. The site serves the generated
-assets directly. Refresh the affected `?v=` references with the first ten
+assets directly. The two meshoptimizer decoders in `vendor/` come from the
+same package. The optional gzip decoder in `vendor/fflate.js` is a browser
+ES module built with esbuild 0.28.2 using `--bundle --minify --format=esm`
+on an entry point that exports only `gunzipSync` from `fflate`.
+Refresh the affected `?v=` references with the first ten
 SHA-256 digits when files change, starting with the binary assets and
 finishing with the scripts and styles referenced in `index.html`.
 

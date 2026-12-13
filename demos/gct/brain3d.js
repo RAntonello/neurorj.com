@@ -1,23 +1,30 @@
 import * as THREE from './vendor/three.module.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { MeshoptDecoder } from './vendor/meshopt_decoder.js';
+import { loadBinary } from './binary.js?v=dc7d1d8202';
 
-async function unpack(path) {
-  const response = await fetch(path);
-  if (!response.ok) throw Error('The brain surface could not be loaded.');
-  return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+// The JavaScript decoder reads the same buffers if WebAssembly is disabled
+// or the browser rejects the accelerated decoder during instantiation.
+async function loadDecoder() {
+  try {
+    const { MeshoptDecoder } = await import('./vendor/meshopt_decoder.js');
+    if (MeshoptDecoder.supported) {
+      await MeshoptDecoder.ready;
+      return MeshoptDecoder;
+    }
+  } catch { /* Use the portable decoder below. */ }
+  return (await import('./vendor/meshopt_decoder_reference.js')).MeshoptDecoder;
 }
 
 // See scripts/pack_brain.mjs. The opening view needs only the folded surface,
 // its display kernel and the bits identifying RSC and the cuts in the flatmap.
-export async function loadSurface(anatomy) {
-  const [bytes] = await Promise.all([unpack('assets/brain-model.bin.gz?v=741fa78c2f'), MeshoptDecoder.ready]);
+export async function loadSurface(anatomy, options) {
+  const [bytes, decoder] = await Promise.all([loadBinary('assets/brain-model.bin.gz?v=741fa78c2f', options), loadDecoder()]);
   const [magic, n, count, faceBytes] = new Uint32Array(bytes, 0, 4);
   if (magic !== 0x47435431 || n !== anatomy.vertices) throw Error('Invalid cortical surface.');
   const indices = new Uint32Array(count), vertices = new Int16Array(n * 4);
   const offset = 16 + n * 16;
-  MeshoptDecoder.decodeIndexBuffer(new Uint8Array(indices.buffer), count, 4, new Uint8Array(bytes, offset, faceBytes));
-  MeshoptDecoder.decodeVertexBuffer(new Uint8Array(vertices.buffer), n, 8, new Uint8Array(bytes, offset + faceBytes));
+  decoder.decodeIndexBuffer(new Uint8Array(indices.buffer), count, 4, new Uint8Array(bytes, offset, faceBytes));
+  decoder.decodeVertexBuffer(new Uint8Array(vertices.buffer), n, 8, new Uint8Array(bytes, offset + faceBytes));
   const positions = new Float32Array(n * 3), colors = new Uint8Array(n * 3);
   const rscMask = new Uint8Array(n), onMap = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
@@ -41,11 +48,11 @@ export async function loadSurface(anatomy) {
 
 async function loadMorphs(geometry) {
   const { originalIndex, onMap, anatomy } = geometry.userData;
-  const bytes = await unpack('assets/brain-morphs.bin.gz?v=b99e25c2a8');
+  const [bytes, decoder] = await Promise.all([loadBinary('assets/brain-morphs.bin.gz?v=b99e25c2a8'), loadDecoder()]);
   const [magic, n] = new Uint32Array(bytes, 0, 2);
   if (magic !== 0x47435432 || n !== anatomy.vertices) throw Error('Invalid unfolding surface.');
   const coordinates = new Int16Array(n * 6);
-  MeshoptDecoder.decodeVertexBuffer(new Uint8Array(coordinates.buffer), n, 12, new Uint8Array(bytes, 8));
+  decoder.decodeVertexBuffer(new Uint8Array(coordinates.buffer), n, 12, new Uint8Array(bytes, 8));
   const inflated = new Float32Array(n * 3), flat = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < 3; j++) {
