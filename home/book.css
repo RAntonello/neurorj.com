@@ -1,0 +1,325 @@
+.volume {
+  width:min(89vw,100rem);
+  display:grid;
+  container-type:inline-size;
+  grid-template-columns:41% 59%;
+  grid-template-rows:1fr auto auto 1fr;
+  align-items:center;
+  margin:auto;
+  padding-block:clamp(1.5rem,6svh,4.5rem) clamp(3rem,9svh,7rem);
+}
+.bio,.contact {padding-left:4.25cqw}
+.bio {
+  grid-area:2/1;
+  font-size:clamp(1.25rem,1.93cqw,1.85rem);
+  font-weight:410;
+  line-height:1.38;
+  letter-spacing:-.01em;
+}
+.bio h1 {
+  font:400 clamp(2.65rem,4.78cqw,4.75rem)/1.04 var(--display);
+  letter-spacing:-.032em;
+  margin-left:-.04em;
+  margin-bottom:.48em;
+  color:#1f1f1e;
+  text-wrap:balance;
+}
+.bio p {max-width:17.5em;text-wrap:balance}
+.bio p+p {margin-top:.56em}
+.bio em {display:block;font-weight:400}
+.contact {
+  grid-area:3/1;
+  display:grid;
+  grid-template-columns:auto 1fr;
+  grid-template-rows:auto auto;
+  align-items:center;
+  column-gap:clamp(.87rem,1.42cqw,1.44rem);
+  margin-top:clamp(2.3rem,3.5cqw,3.8rem);
+}
+.photo {
+  grid-row:1/3;
+  display:block;
+  width:clamp(3.5rem,5.1cqw,4.9rem);
+  height:auto;
+  border-radius:3px;
+  aspect-ratio:1;
+  object-fit:cover;
+}
+.contact a {
+  width:fit-content;
+  white-space:nowrap;
+  position:relative;
+  text-decoration:underline;
+  text-decoration-color:transparent;
+  text-decoration-thickness:1px;
+  text-underline-offset:.2em;
+  transition:color .18s,text-decoration-color .18s;
+}
+.contact a:is(:hover,:focus-visible) {color:var(--accent);text-decoration-color:currentColor}
+.contact a:focus-visible {outline:1px solid;outline-offset:.23em}
+.email {
+  font:435 clamp(1.07rem,1.57cqw,1.42rem)/1.45 var(--text);
+  font-variant-numeric:lining-nums;
+}
+.elsewhere {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:.3rem 1.18em;
+  color:var(--muted);
+  font:430 clamp(.875rem,1.175cqw,1.09rem)/1.5 var(--sans);
+}
+
+/* The separate renders share one projected view of the sculpture. */
+.book {
+  grid-area:1/2/-1/3;
+  position:relative;
+  display:block;
+  width:100%;
+  aspect-ratio:1000/840;
+  container:sculpture / inline-size;
+  isolation:isolate;
+  pointer-events:none;
+}
+.book::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  width:87%;
+  height:23%;
+  left:10%;
+  top:82%;
+  border-radius:50%;
+  transform:rotate(-2deg);
+  background:radial-gradient(ellipse,rgba(40,35,27,.138),rgba(57,50,44,.078) 34%,rgba(66,57,44,.023) 60%,transparent 73%);
+  filter:blur(1.28cqw);
+}
+.book .pages,.bookmark :is(.silk,svg,canvas) {
+  display:block;
+  width:100%;
+  height:auto;
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-drag:none;
+}
+
+/* Each 180 × 500 ribbon sits in a 1000 × 840 view of the book.
+   The link stays put, even when its silk is moving. */
+.bookmark {
+  position:absolute;
+  width:18%;
+  aspect-ratio:180/500;
+  color:#fffaf1;
+  touch-action:manipulation;
+  text-decoration:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.bookmark {top:calc(300 / 840 * 100%)}
+.research {left:29%}
+.demos {left:61%}
+.bookmark::after {
+  content:"";
+  position:absolute;
+  width:max(88%,48px);
+  left:50%;
+  transform:translateX(-50%);
+  inset-block:5% -2%;
+  pointer-events:auto;
+}
+.bookmark.research::after {inset-block:13% 2%;left:57%}
+.bookmark :is(.silk,svg,canvas) {
+  position:absolute;
+  inset:0;
+}
+.bookmark svg {
+  fill:currentColor;
+  font:510 30px var(--text);
+  text-anchor:middle;
+  letter-spacing:.018em;
+  overflow:visible;
+}
+.cue {
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2.25;
+}
+.bookmark:focus-visible {outline:none}
+.bookmark:focus-visible::after {
+  outline:2px solid var(--ink);
+  outline-offset:2px;
+  border-radius:4px;
+}
+@media (hover:hover) {
+  .bookmark:hover svg {color:#fff}
+  .bookmark:hover .cue {stroke-width:3}
+}
+@container sculpture (max-width:38rem) {
+  .bookmark svg {font-size:33.5px}
+}
+@container sculpture (max-width:30rem) {
+  .bookmark svg {font-size:36.5px;letter-spacing:.01em}
+  .bookmark.demos svg {font-size:35px}
+}
+@container sculpture (max-width:26rem) {
+  .bookmark svg {font-size:38.5px;letter-spacing:0}
+  .bookmark.demos svg {font-size:35.5px}
+}
+@media (max-width:76rem) {
+  .volume {width:93vw;grid-template-columns:43% 57%}
+  .bio,.contact {padding-left:3.2cqw}
+  .bio {font-size:max(1.21rem,2.01cqw)}
+  .bio h1 {font-size:5.04cqw}
+  .elsewhere {column-gap:1.03em}
+}
+@media (max-width:66rem) {
+  .volume {grid-template-columns:45% 55%}
+  .bio,.contact {padding-left:2.33cqw}
+  .bio {font-size:max(1.16rem,2.12cqw)}
+  .bio h1 {font-size:5.36cqw}
+  .contact {column-gap:.9rem}
+  .photo {width:3.22rem}
+  .elsewhere {column-gap:.93em}
+}
+@media (min-width:58.01rem) {
+  .elsewhere {container:profiles / inline-size}
+}
+@container profiles (max-width:24.9em) {
+  .google {display:none}
+}
+@media (max-width:22.8rem) {
+  .google {display:none}
+}
+@media (max-width:58rem) {
+  .volume {
+    width:min(94vw,36rem);
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto auto;
+    padding-block:clamp(2rem,7svh,4rem) clamp(2rem,6svh,4rem);
+  }
+  .bio,.contact {padding-left:0}
+  .bio {
+    grid-area:1/1;
+    justify-self:center;
+    text-align:center;
+    font-size:clamp(1.13rem,5.06cqw,1.39rem);
+    line-height:1.34;
+  }
+  .bio h1 {font-size:min(12cqw,3.4rem);letter-spacing:-.03em;margin-bottom:.46em}
+  .bio p {max-width:17.7em;margin-inline:auto}
+  .bio p+p {margin-top:.48em}
+  .book {grid-area:2/1;margin-block:1cqw 0}
+  .contact {grid-area:3/1;justify-self:center;margin-top:1.55rem}
+  .photo {width:3.35rem}
+  .elsewhere {font-size:.89rem;column-gap:1.2em}
+}
+@media (max-width:29rem) {
+  .volume {width:95vw;padding-block:clamp(1.55rem,6svh,3.25rem) clamp(1.5rem,5svh,2.6rem)}
+  .bio {padding-inline:.55rem}
+  .bio p {max-width:17.3em}
+  .contact {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:.76rem;margin-top:1.2rem}
+  .email {font-size:1.12rem}
+  .photo {width:2.86rem;border-radius:50%}
+  .elsewhere {justify-content:center;width:100%;column-gap:1.08em;font-size:.87rem;margin-top:.9rem}
+}
+@media (min-width:39rem) and (max-width:58rem) and (orientation:landscape) {
+  .volume {
+    width:95vw;
+    padding-block:1.75rem 2.2rem;
+    grid-template-columns:45% 55%;
+    grid-template-rows:1fr auto auto 1fr;
+  }
+  .bio,.contact {padding-left:2.15cqw;justify-self:stretch}
+  .bio {grid-area:2/1;font-size:clamp(1.065rem,2.24cqw,1.16rem);text-align:left}
+  .bio h1 {font-size:5.6cqw;margin-bottom:.58em}
+  .bio p {max-width:18em;margin-inline:0}
+  .book {grid-area:1/2/-1/3;margin-block:0}
+  .contact {grid-area:3/1;margin-top:1.6rem;column-gap:1.25cqw}
+  .contact .photo {width:2.77rem}
+  .email {font-size:1.04rem}
+  .elsewhere {font-size:.82rem;column-gap:1.47cqw}
+  .google {display:none}
+}
+@media (min-width:39rem) and (max-width:48.5rem) and (orientation:landscape) {
+  .bio {font-size:min(2.54cqw,1.07rem)}
+  .contact {margin-top:1.25rem}
+  .contact .photo {grid-row:1;width:2.1rem;border-radius:50%}
+  .elsewhere {grid-column:1/-1;margin-top:.62rem;font-size:.794rem;column-gap:.75em}
+}
+@media (max-width:21.1rem) {
+  .bio {font-size:1.04rem}
+  .elsewhere {font-size:.82rem;column-gap:.95em}
+}
+@media (pointer:coarse) {
+  .contact a {display:inline-flex;align-items:center;min-height:44px}
+  .elsewhere a {min-width:44px;justify-content:center}
+  .contact .google {white-space:pre}
+  .elsewhere {row-gap:0}
+}
+@media(prefers-reduced-motion:reduce) {
+  .contact a {transition:none}
+}
+@media (forced-colors:active) {
+  .bookmark {forced-color-adjust:none}
+  .bookmark:focus-visible::after {outline:3px solid LinkText}
+}
+
+/* Keep the live page and the rendered pages in the same camera view. */
+.opening :is(.bio,.contact,.bookmark svg) {
+  transition:opacity .18s ease-out;
+  opacity:0;
+}
+.opening .bookmark svg {transition-duration:.11s}
+.lifted .book {opacity:0}
+.opening {pointer-events:none}
+.turn {
+  position:fixed;
+  inset:0;
+  height:100vh;
+  height:100svh;
+  display:grid;
+  overflow:hidden;
+  pointer-events:none;
+  z-index:1;
+}
+.turn .spread,.turn .leaf {
+  opacity:0;
+  transform-origin:0 0;
+}
+.turn .spread {
+  position:absolute;
+  top:0;
+  left:0;
+  aspect-ratio:1000/840;
+  will-change:transform;
+}
+.turn .spread::before {
+  content:"";
+  position:absolute;
+  left:5%;
+  top:85%;
+  width:94%;
+  height:22%;
+  background:radial-gradient(ellipse,#30291e22,#30291e11 38%,transparent 70%);
+  transform:var(--shadow);
+}
+.turn .spread > div {
+  position:absolute;
+  inset:0;
+  background-size:300% 200%;
+  background-repeat:no-repeat;
+}
+.turn .leaf::before {
+  height:min(100%,var(--depth));
+  bottom:auto;
+  opacity:var(--binding,0);
+}
+
+.turn .leaf {
+  background:linear-gradient(transparent var(--fold),var(--paper) var(--fold) var(--depth),transparent var(--depth));
+}
+.turn .leaf article {
+  max-height:calc(100svh + 6rem);
+  overflow:clip;
+  clip-path:inset(0 0 max(0px,100% - var(--depth)) 0);
+  mask-image:linear-gradient(#000 calc(var(--depth) - 2rem),transparent var(--depth));
+}

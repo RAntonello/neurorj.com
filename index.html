@@ -1,54 +1,62 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Richard J. Antonello</title>
+  <meta property="og:title" content="Richard J. Antonello">
+  <meta name="description" content="Richard J. Antonello is a postdoc in the Mesgarani Lab at Columbia University’s Zuckerman Institute. He studies how our brains encode sounds, speech and semantics.">
+  <meta name="theme-color" content="#f5f5f3">
+  <link rel="icon" href="/home/bookmark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/home/volume.css">
+  <link rel="stylesheet" href="/home/book.css">
+  <script defer src="/home/bookmarks.js"></script>
+  <script defer src="/home/turn.js"></script>
+</head>
+<body>
+  <main class="volume">
+    <header class="bio">
+      <h1>Richard J. Antonello</h1>
+      <p>I’m RJ, a postdoc in the Mesgarani Lab at Columbia University’s Zuckerman Institute.</p>
+      <p>I study how our brains encode <em>sounds, speech and semantics.</em></p>
+    </header>
 
-    <title>Richard J. Antonello</title>
+    <nav class="book" aria-label="Bookmarks">
+      <img class="pages" src="/home/brain-book.webp"
+           srcset="/home/brain-book.webp 1000w, /home/brain-book@2x.webp 2000w"
+           sizes="(max-width: 38rem) 95vw, (max-width: 58rem) and (orientation: portrait) 36rem, (max-width: 112rem) 53vw, 59rem"
+           width="1000" height="840" fetchpriority="high" alt="A clothbound book with pages cut in the shape of a brain.">
 
-    <link href="https://fonts.googleapis.com/css?family=Roboto:400,400i,700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/main.css" />
+      <a class="bookmark research" href="/research/" aria-label="Research CV">
+        <img class="silk" src="/home/research.webp" alt="" width="360" height="1000">
+        <svg viewBox="0 0 180 500" aria-hidden="true" focusable="false">
+          <path id="research" d="M112.6 123 C115 174.2 112.6 225.2 112.5 276.3 C112.4 327.4 107.8 378.8 94 428" fill="none"/>
+          <text dy=".34em"><textPath href="#research" startOffset="43%">Research CV</textPath></text>
+          <path class="cue" d="M0 -11V11 M-9 2L0 11L9 2" transform="translate(102.9 390.7) rotate(11.1)"/>
+        </svg>
+      </a>
 
-    <meta property="og:title" content="Richard J. Antonello" />
-  </head>
+      <a class="bookmark demos" href="/demos/" aria-label="Demos and Tutorials">
+        <img class="silk" src="/home/demos.webp" alt="" width="360" height="1000">
+        <svg viewBox="0 0 180 500" aria-hidden="true" focusable="false">
+          <path id="demos" d="M81.7 79.6 C84.1 143.4 76.9 207.1 80 270.8 C83 334.5 91.6 397.8 105 460.2" fill="none"/>
+          <text dy=".34em"><textPath href="#demos" startOffset="44%">Demos and Tutorials</textPath></text>
+          <path class="cue" d="M0 -11V11 M-9 2L0 11L9 2" transform="translate(98.7 428.9) rotate(-10.7)"/>
+        </svg>
+      </a>
+    </nav>
 
-  <body>
-    <main>
-      <article>
-        <img src="/images/me.jpg" alt="Richard J. Antonello" style="width:112px;float:right;margin-left:20px;">
-        <h1>
-          Richard J. Antonello
-        </h1>
-        <p>
-          I'm RJ, a postdoc in the Mesgarani Lab at the Zuckerman Institute at Columbia University. I study how our brains encode sounds, speech and semantics! Thanks for visiting my webpage. Click on some of the links below to see my research or a couple of demos showing it in action!
-        </p>
-        <p>
-          Email: <a href="mailto:rja2163@columbia.edu">rja2163@columbia.edu</a>.
-        </p>
-        <hr />
-        <p>
-          <a href="/research/" style="font-weight:bold;">Research</a>
-        </p>
-        <p>
-          <a href="/demos/" style="font-weight:bold;">Demos</a>
-        </p>
-        <hr />
-        <p>
-          <a href="https://scholar.google.com/citations?user=EtEVFLoAAAAJ">Google Scholar</a>
-        </p>
-        <p>
-          <a href="https://github.com/RAntonello">GitHub</a>
-        </p>
-        <p>
-          <a href="https://orcid.org/0000-0002-9767-6060">ORCID</a>
-        </p>
-        <p>
-          <a href="https://twitter.com/NeuroRJ">Twitter</a>
-        </p>
-        <p>
-          <a href="https://bsky.app/profile/rjantonello.bsky.social">Bluesky</a>
-        </p>
-      </article>
-    </main>
-  </body>
+    <footer class="contact">
+      <img class="photo" alt="Richard J. Antonello" src="/images/me.jpg" width="80" height="80">
+      <a class="email" href="mailto:rja2163@columbia.edu">rja2163@columbia.edu</a>
+      <nav class="elsewhere" aria-label="Profiles">
+        <a href="https://scholar.google.com/citations?user=EtEVFLoAAAAJ" aria-label="Google Scholar"><span class="google">Google </span>Scholar</a>
+        <a href="https://github.com/RAntonello">GitHub</a>
+        <a href="https://orcid.org/0000-0002-9767-6060">ORCID</a>
+        <a href="https://twitter.com/NeuroRJ">Twitter</a>
+        <a href="https://bsky.app/profile/rjantonello.bsky.social">Bluesky</a>
+      </nav>
+    </footer>
+  </main>
+</body>
 </html>
