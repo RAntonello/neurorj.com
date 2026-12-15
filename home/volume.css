@@ -123,7 +123,8 @@ a {color:inherit}
   .return {font-size:.92rem}
 }
 
-/* Research CV. The same markup is projected onto the opening book. */
+/* Research CV. Anchor the text while fonts load, excluding the decorative paper. */
+#cv::before {overflow-anchor:none}
 #cv h1 {margin-bottom:.42em}
 #cv section {padding:0;border:0;scroll-margin-top:2rem}
 #cv section+section {margin-top:2.4em}
