@@ -7,10 +7,11 @@ The site is plain HTML with no build step. To preview it locally, run
 - `index.html` has two bookmark links, Research CV and Demos and Tutorials.
   The labels and resting curves are in the HTML. `home/book.css` positions the
   artwork and `home/bookmarks.js` animates the ribbons.
-- `home/turn.js` opens the book to the selected page. It positions that page’s
-  `main.leaf` on the paper using the camera coordinates and WebP frames in
-  `home/turn/`. Keep new links inside the page root-relative or absolute.
-  The bookmarks work as ordinary links with reduced motion or JavaScript off.
+- `home/turn.js` plays the poses in `home/turn/` in both directions, projecting
+  the live `main.leaf` onto the right page. Each leaf loads the same script and
+  styles as the homepage so its `a.return` link can close the book on direct visits.
+  Keep links root-relative or absolute. With reduced motion or JavaScript off,
+  the bookmarks and return links work as ordinary links.
   `home/volume.css` styles the pages. See `home/CREDITS.txt` for artwork and fonts.
 - `research/index.html` is the Research CV. Each paper is an `<li>` with a linked
   title, authors paragraph and italic venue paragraph.

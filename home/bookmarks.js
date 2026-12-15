@@ -94,12 +94,17 @@
   if (ribbons.includes(null)) return;
 
   function animate() {
-    let frame, last = 0, time = 0, freedom = 1;
+    let frame, last = 0, time = 0, freedom = 0;
     let visible = true;
 
     function tick(now) {
       frame = requestAnimationFrame(tick);
-      if (now - last < 32 || home.classList.contains("lifted")) return;
+      // The closed pose in the film has the ribbons at rest.
+      if (home.classList.contains("lifted")) {
+        freedom = 0;
+        return;
+      }
+      if (now - last < 32) return;
       const elapsed = Math.min((now - last) / 1000, 0.08);
       last = now;
       time += elapsed;

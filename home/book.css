@@ -264,20 +264,18 @@
 }
 
 /* Keep the live page and the rendered pages in the same camera view. */
-.opening :is(.bio,.contact,.bookmark svg) {
-  transition:opacity .18s ease-out;
-  opacity:0;
-}
+.volume :is(.bio,.contact,.bookmark svg) {transition:opacity .24s ease-out}
+.volume .bookmark svg {transition-duration:.15s}
+.opening :is(.bio,.contact,.bookmark svg) {opacity:0;transition-duration:.18s}
 .opening .bookmark svg {transition-duration:.11s}
+.opening.lifted :is(.bio,.contact,.bookmark svg) {transition:none}
 .lifted .book {opacity:0}
 .opening {pointer-events:none}
 .turn {
   position:fixed;
   inset:0;
-  height:100vh;
-  height:100svh;
   display:grid;
-  overflow:hidden;
+  overflow:clip;
   pointer-events:none;
   z-index:1;
 }
@@ -308,18 +306,35 @@
   background-size:300% 200%;
   background-repeat:no-repeat;
 }
+/* Hand the rendered tails to the moving page before extending its lower edge. */
+.turn .spread.zoom > div {
+  /* In the overhead pose the seam is at 64% and the silk extends another 10.3%. */
+  --cut:calc(64% + var(--seam) * 10.3%);
+  mask-image:linear-gradient(#000 max(64%,var(--cut)),transparent max(64%,var(--cut) + 1.2%));
+}
 .turn .leaf::before {
-  height:min(100%,var(--depth));
+  height:var(--depth);
   bottom:auto;
   opacity:var(--binding,0);
 }
-
+.turn .leaf::after {
+  --tuck:calc(var(--model-strip) * (1 - var(--binding)));
+  --strip:calc(var(--tuck) + var(--silk) * var(--binding));
+  --cut:calc(100% * var(--seam));
+  mask-image:linear-gradient(transparent calc(var(--cut) - 9%),#000 var(--cut));
+}
 .turn .leaf {
   background:linear-gradient(transparent var(--fold),var(--paper) var(--fold) var(--depth),transparent var(--depth));
 }
 .turn .leaf article {
-  max-height:calc(100svh + 6rem);
+  margin-top:calc(-1 * var(--skip));
+  max-height:calc(100vh + 6rem + var(--skip));
   overflow:clip;
-  clip-path:inset(0 0 max(0px,100% - var(--depth)) 0);
-  mask-image:linear-gradient(#000 calc(var(--depth) - 2rem),transparent var(--depth));
+  clip-path:inset(var(--skip) 0 max(0px,100% - var(--skip) - var(--depth)) 0);
+  --feather:calc(min(2rem,var(--skip)) * (1 - var(--binding)));
+  mask-image:linear-gradient(transparent var(--skip),#000 calc(var(--skip) + var(--feather)),
+    #000 calc(var(--skip) + var(--depth) - 2rem),transparent calc(var(--skip) + var(--depth)));
+}
+@media (prefers-reduced-motion:reduce) {
+  .volume :is(.bio,.contact,.bookmark svg) {transition:none}
 }

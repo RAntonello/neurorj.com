@@ -33,11 +33,13 @@ a {color:inherit}
 /* The same sheet is used for a direct visit and for the page inside the book. */
 .leaf {
   --paper:#fffdf7;
+  --silk:clamp(4.3rem,9.2vw,6rem);
+  --clearance:calc(.78 * var(--silk) + 1rem);
   --rule:#dcd6c6;
   --ribbon:#bd240e;
   --edge:clamp(1.25rem,4.4vw,3.4rem);
   width:min(53rem,calc(100vw - 2 * var(--edge) - 2rem));
-  margin:clamp(1.5rem,6svh,4.5rem) auto;
+  margin:clamp(1.5rem,6svh,4.5rem) auto var(--clearance);
   position:relative;
   padding-left:var(--edge);
   outline:none;
@@ -60,15 +62,25 @@ a {color:inherit}
   font-size:clamp(1.14rem,1.6vw,1.33rem);
   line-height:1.4;
 }
+/* The silk emerges under the same two points on the lower edge of the folio.
+   Each texture includes transparent space around the curved, forked end. */
 .leaf::after {
   content:"";
   position:absolute;
-  top:-.5rem;
-  right:10%;
-  width:clamp(1.5rem,3.2vw,2.45rem);
-  aspect-ratio:1/2.3;
-  clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%);
-  background:linear-gradient(180deg,#0006,#fff2 .47rem,#0001 .81rem,transparent 69%,#0002),var(--ribbon);
+  left:0;
+  top:var(--depth,100%);
+  width:100%;
+  --strip:var(--silk);
+  --tuck:0px;
+  height:calc(.78 * var(--strip));
+  background-image:url(research.webp),url(demos.webp);
+  background-size:var(--strip) auto;
+  background-repeat:no-repeat;
+  background-position:
+    left calc(29% - .29 * var(--strip)) bottom calc(.135 * var(--tuck)),
+    calc(70.4% + .195 * var(--strip)) bottom;
+  pointer-events:none;
+  filter:drop-shadow(1px 4px 3px #33281f24);
 }
 .return {
   display:inline-flex;
@@ -115,11 +127,10 @@ a {color:inherit}
 .paper-list p:last-child {font-style:italic;margin-top:.16rem}
 .paper-list+p {font:400 .875rem/1.5 var(--sans);color:var(--muted)}
 @media (max-width:39rem) {
-  .leaf {--edge:.52rem;width:calc(100vw - 2rem);margin:1rem auto 1rem calc(1rem - 1px)}
+  .leaf {--edge:.52rem;width:calc(100vw - 2rem);margin:1rem auto var(--clearance) calc(1rem - 1px)}
   .leaf::before {background:linear-gradient(90deg,#e4dccc,var(--paper) 1.55rem)}
   .leaf article {padding-inline:min(5.4vw,1.38rem);padding-block:1.4rem 2.4rem}
   .leaf h1 {font-size:clamp(2.1rem,9vw,3.45rem)}
-  .leaf::after {right:8%}
   .return {font-size:.92rem}
 }
 
