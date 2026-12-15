@@ -114,9 +114,8 @@
   text-decoration:none;
   -webkit-tap-highlight-color:transparent;
 }
-.bookmark {top:calc(300 / 840 * 100%)}
-.research {left:29%}
-.demos {left:61%}
+.research {left:28.5%;top:calc(291 / 840 * 100%)}
+.demos {left:59.7%;top:calc(290 / 840 * 100%)}
 .bookmark::after {
   content:"";
   position:absolute;
@@ -308,9 +307,10 @@
 }
 /* Hand the rendered tails to the moving page before extending its lower edge. */
 .turn .spread.zoom > div {
-  /* In the overhead pose the seam is at 64% and the silk extends another 10.3%. */
-  --cut:calc(64% + var(--seam) * 10.3%);
-  mask-image:linear-gradient(#000 max(64%,var(--cut)),transparent max(64%,var(--cut) + 1.2%));
+  /* Lower edge of the page in the overhead pose. */
+  --page-end:64.2%;
+  --cut:calc(var(--page-end) + var(--seam) * 10.44%);
+  mask-image:linear-gradient(#000 max(var(--page-end),var(--cut)),transparent max(var(--page-end),var(--cut) + 1.2%));
 }
 .turn .leaf::before {
   height:var(--depth);

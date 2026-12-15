@@ -96,8 +96,8 @@
     const visible = dest.width * 102 / 143;
     leaf.style.setProperty('--model-strip', dest.width * .26 + 'px');
     leaf.style.setProperty('--fold', visible + 'px');
-    const restX = source.left + source.width * .514;
-    const restY = source.top + source.width * .423;
+    const restX = source.left + source.width * .506;
+    const restY = source.top + source.width * .4179;
 
     return (frame, u, push) => {
       const [span, [x, y], [right, top], [left, bottom]] = frame;

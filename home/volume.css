@@ -77,8 +77,8 @@ a {color:inherit}
   background-size:var(--strip) auto;
   background-repeat:no-repeat;
   background-position:
-    left calc(29% - .29 * var(--strip)) bottom calc(.135 * var(--tuck)),
-    calc(70.4% + .195 * var(--strip)) bottom;
+    left calc(29.3% - .262 * var(--strip)) bottom calc(.13 * var(--tuck)),
+    calc(69.7% + .162 * var(--strip)) bottom;
   pointer-events:none;
   filter:drop-shadow(1px 4px 3px #33281f24);
 }
