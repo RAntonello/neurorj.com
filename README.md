@@ -20,6 +20,10 @@ The site is plain HTML with no build step. To preview it locally, run
 - `demos/brain/` is the in-browser GPT-2 encoding model demo. Its files include
   `demo.js` (page logic), `tokenizer.js` (GPT-2 BPE), `gpt2_layer8_int8.onnx` (model),
   `weights.bin` (patch ridge weights and normalization) and the UTS03 flatmap layers.
+- `home/visits.js` counts visits at [GoatCounter](https://rantonello.goatcounter.com), without
+  cookies and only after the page has loaded. It also counts homepage page turns and two
+  tutorial events, `gct-last-panel` and `gct-open-paper`. Add its script tag to the head of each
+  new public page. Localhost is never counted. Keep it off `desk/`, `atieh/` and `games/`.
 - `CNAME` makes GitHub Pages serve at neurorj.com. Do not delete it.
 
 Push to `main` to deploy.
