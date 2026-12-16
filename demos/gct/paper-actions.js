@@ -1,6 +1,6 @@
 'use strict';
-// The BibTeX follows the paper details shown on the page: journal and year only,
-// with no volume, pages, or DOI until they are published.
+// The BibTeX follows the paper details shown on the page: journal, year, and DOI,
+// with no volume or pages until they are assigned.
 (() => {
   const button = document.getElementById('copy-bibtex');
   const bibtex = document.getElementById('bibtex');

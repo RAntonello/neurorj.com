@@ -35,7 +35,7 @@ a straight downward arrow. Signals travel down that prompt arrow and continue
 from the network along the entire output arrow to the explanation. Soft highlights
 on their place words and pulses through the connections and layers illustrate
 recognizing the shared pattern. The output is “Travel and location names,” the
-initial RSC explanation from [Fig. 2a of the paper](https://arxiv.org/html/2410.00812v3#S4).
+initial RSC explanation from [Fig. 2a of the paper](https://www.nature.com/articles/s41593-026-02526-3#Fig2).
 The output itself links to that source. This is a storyboard of the explanation
 step, not a live LLM call or a replay of measured attention. It presents the
 paper's published explanation alongside the demo's own top-ten examples; the
@@ -93,15 +93,13 @@ The final heading appears while the feedback diagram is still visible. As the
 diagram fades away, the paper title, all eight authors, equal-contribution and
 joint-supervision credits, citation, and original black-box image appear
 beneath the heading. The heading names Generative
-Causal Testing, and the title links to [the paper](https://arxiv.org/abs/2410.00812). Bibliographic details and
-authorship notes follow the June 13, 2026 manuscript (v3). The citation says
-“Nature Neuroscience (accepted, 2026),” matching the arXiv acceptance notice and
-[the authors' announcement](https://www.microsoft.com/en-us/research/blog/understanding-the-brain-with-ai-driven-explanations-and-experiments/),
-verified September 17, 2026; no unverified journal volume, pages, or DOI are given.
+Causal Testing, and the title links to [the paper](https://www.nature.com/articles/s41593-026-02526-3). The title,
+author order, journal, year, and DOI follow the Crossref record for the published
+article (10.1038/s41593-026-02526-3, online December 16, 2026), which lists no
+volume or pages yet. The authorship notes follow the June 13, 2026 manuscript (v3).
 The final black box also links to the paper, with “Click the box to read the paper”
 beneath it. A small copy icon after the citation copies a BibTeX entry that
-matches the details shown (journal and year, with the arXiv identifier, and no
-volume, pages, or DOI), briefly showing a checkmark; if the clipboard is
+matches the details shown (journal, year, and DOI, with no volume or pages), briefly showing a checkmark; if the clipboard is
 unavailable, `paper-actions.js` shows the entry selected for manual copying.
 On hover or keyboard focus, the box's front face slowly swings a few degrees outward around its left edge, revealing
 a narrow white light that spills onto the stationary right side. `paper-box.js`
