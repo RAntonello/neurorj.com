@@ -1,7 +1,5 @@
 # Creator Access License for AI Training
 
-Draft 0.3 · December 2026
-
 ## 1. Repository scope and parties
 
 This license applies by default to **all contents of the repository** in which it appears at the root (the **Work**). It covers every path and file type, including source code, binaries, documentation, research, proofs, data, prompts, tests, configuration, images, audio, video, and model weights. It covers hidden files, nested directories, and repository files stored through large-file storage. It also covers copies and excerpts of that material distributed separately, including in archives and releases.
