@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <!-- Unpublished manuscript. Remove this line when the paper is public. -->
+  <meta name="robots" content="noindex,nofollow">
+  <title>Listening in context · Behavior and auditory cortex</title>
+  <link rel="preload" href="/home/fonts/caslon.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/home/fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="context.css">
+  <script type="module" src="context.js"></script>
+</head>
+<body>
+  <a class="back" href="/demos/" aria-label="Back to Demos and Tutorials" title="Back to Demos and Tutorials"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15 15 5 5M5 12V5h7"/></svg></a>
+  <main id="story">
+    <div class="stage" id="stage">
+      <canvas id="dots-layer" aria-hidden="true"></canvas>
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <canvas id="net-layer" aria-hidden="true"></canvas>
+
+      <section class="panel" id="day">
+        <p class="sr-only">One person’s day drawn as thousands of dots, one per second, from late morning through the evening and into the next morning. Most of them have speech. Three pictures follow, each lighting up its moments of the day: someone being spoken to, someone working on a laptop while another person talks, and someone lying idle while two other people talk to each other.</p>
+        <h1>We hear <em class="is-sound">speech</em> in all kinds of situations throughout the day.</h1>
+        <p class="second"><span class="step">It can <em class="is-spoken">hold our attention</em>, </span><span class="step"><em class="is-task">compete with another task</em>, </span><span class="step">or <em class="is-idle">go unnoticed</em>.</span></p>
+      </section>
+      <section class="panel" id="recording">
+        <p class="sr-only">The day shrinks to a timeline with five moments marked on it. Each one opens into a picture, the audio, and the activity at four recording sites on the brain. The pictures are illustrations. In them the participant works on a laptop while someone talks, looks at a phone while two other people talk to each other, is spoken to, lies idle while two other people talk to each other, and rests with eyes closed while someone talks nearby.</p>
+        <h2 class="long"><span>Yet, most studies of auditory cortex only study passive listening.</span> <span>We recorded six study participants for days, whatever they were doing.</span> <span class="late">We captured <em class="is-sound">audio</em> and <em class="is-context">video</em> of the participants and simultaneously measured their brain activity.</span></h2>
+      </section>
+      <section class="panel" id="network">
+        <p class="sr-only">Sound flows into a network of three layers, drawn as discs of dots that light up as it passes. Lines run from the last layer to recording sites on the brain, which light up with the predicted response.</p>
+        <h2 class="long"><span>Using our data, we can build an encoding model.</span> <span>These are models that take in <em class="is-sound">sound</em> and predict how the brain will respond to that sound.</span></h2>
+        <p class="second long late">This works for studying passive listening, but it can’t represent differences in the <em class="is-context">context</em> in which the sound was heard.</p>
+      </section>
+      <section class="panel" id="with-context">
+        <p class="sr-only">A second stream joins from above. Illustrated video of the same five situations feeds a world model. Its 512 features change with the situation, and each one scales or shifts one channel of the sound network, which turns from blue to purple as the features reach it.</p>
+        <h2 class="long"><span>To model this, we incorporate <em class="is-context">features</em> from a world model that has been fed video of the patient.</span> <span>These features <em class="is-field">modulate</em> the function that the sound encoding model computes.</span></h2>
+      </section>
+      <section class="panel" id="better">
+        <p class="sr-only">Each of 272 recording sites is a dot that starts at the accuracy of the model that only hears the sound and moves by the change that context brings. It moves up at 257 sites. The average accuracy, a correlation, rises from .072 to .098.</p>
+        <h2 class="long">If <em class="is-context">context</em> matters, adding it should improve our predictions.</h2>
+        <p class="second long late"><span>It did, at <b class="count"><i id="count">257</i></b> of 272 recording sites in the temporal lobe, and by more than a third on average.</span></p>
+      </section>
+      <section class="panel" id="where">
+        <p class="sr-only">The recording sites on the left side of an average brain light up outward from primary auditory cortex. Near it most are blue, and 10 percent of the prediction comes from context. Farther forward and down more are orange. In the fifth of sites farthest along the superior temporal gyrus, 43 percent comes from context.</p>
+        <h2 class="long"><span>But context did not matter equally everywhere.</span> <span>Near primary auditory cortex, <em class="is-sound">sound</em> alone explains nearly all of what we can predict.</span></h2>
+        <p class="second long late">The farther away we look, the more <em class="is-context">context</em> contributes.</p>
+      </section>
+      <section class="panel" id="field">
+        <p class="sr-only">The receptive field of one site passes over a spoken sentence, “It’s supposed to snow tonight.” It shows which frequencies matter, from 0.8 seconds earlier until now. When sound falls in its purple areas the predicted response goes up, and when sound falls in its gray areas the response goes down.</p>
+        <h2 class="long"><span>So what is context changing at these sites?</span> <span>To find out, we can look at a site’s <em class="is-field">receptive field</em>, which shows the sounds it responds to.</span></h2>
+        <p class="second long late">Sound in a <em class="is-field">purple</em> area raises the response, and sound in a <em class="is-lower">gray</em> area lowers it.</p>
+      </section>
+      <section class="panel" id="swap">
+        <p class="sr-only">A table with one column for each of two contexts and one row for each of two sites. The same 15 seconds of sound go through the model with both contexts. The contexts and the sites were chosen to show the contrast. Near primary auditory cortex the two receptive fields and the two predicted responses are nearly the same. Farther away both differ a lot.</p>
+        <h2 class="long"><span>To see whether context changes this <em class="is-field">field</em>,</span> <span>we can play our model the same <em class="is-sound">sound</em> twice and change only the <em class="is-context">context</em>.</span></h2>
+        <p class="second long late"><span>Near primary auditory cortex, the receptive field barely changes.</span> <span>Farther away, it changes a lot, and so does the predicted response.</span></p>
+      </section>
+      <section class="panel" id="map">
+        <p class="sr-only">The seconds of the day fly from the order they were recorded in to a map where similar contexts sit together. Seconds with the same behavior gather in the same regions, next to pictures of the five situations.</p>
+        <h2 class="long"><span>How much the field changes may depend on how different the two contexts are.</span> <span>To compare contexts, we can place every second of one day near others like it.</span></h2>
+        <p class="second long late"><span>The model was never told what the participant was doing,</span> <span>yet moments with the same behavior often end up together.</span></p>
+      </section>
+      <section class="panel" id="distance">
+        <p class="sr-only">One moment of the day is swapped with five others, from the most similar context to the most different. On average across six participants, the shape of the receptive field changed by 13 percent with the most similar contexts and by 68 percent with the most different.</p>
+        <h2 class="long"><span>When two contexts are alike, swapping one for the other changes little.</span> <span>The more they differ, the more the <em class="is-field">receptive field</em> changes.</span></h2>
+        <p class="second long late">But what kind of change is it?</p>
+      </section>
+      <section class="panel" id="four">
+        <p class="sr-only">Four receptive fields that change one after another, each from one group of moments to another. In gain, the response gets 35 percent weaker. In modulation rate, the field follows slower changes in sound, 2 per second instead of 3.2. In frequency tuning, it moves half an octave lower. In divergence, the pattern itself becomes 89 percent different.</p>
+        <h2 class="long">We looked for four kinds of change.</h2>
+        <p class="second long late">Which ones happen depends on the situation.</p>
+      </section>
+      <section class="panel" id="gain">
+        <p class="sr-only">Gain on the map of the day, where the seconds of each named situation light up in turn. Beside it the five situations are listed from the strongest to the weakest response: being spoken to, idle, on their phone, doing a task and resting. Being on their phone does not differ reliably from being idle.</p>
+        <h2 class="long"><span>When someone speaks to the participant, sound drives a <em class="is-gain">stronger</em> response than when they are idle.</span> <span>When they rest with their eyes closed, it drives a weaker one.</span></h2>
+      </section>
+      <section class="panel" id="rate">
+        <p class="sr-only">Modulation rate on the same map. The five situations are listed from faster to slower: resting, idle, on their phone, being spoken to and doing a task.</p>
+        <h2 class="long"><span>Sites also follow slower changes in sound</span> <span>when the participant is spoken to or doing a task.</span></h2>
+      </section>
+      <section class="panel" id="freq">
+        <p class="sr-only">Frequency tuning on the same map. The five situations are listed from higher to lower: doing a task, being spoken to, idle, resting and on their phone. The last two do not differ reliably from being idle.</p>
+        <h2 class="long"><span>And in both of those situations, they favor <em class="is-freq">higher frequencies</em>.</span></h2>
+      </section>
+      <section class="panel" id="shape">
+        <p class="sr-only">Divergence on the same map. One site’s usual receptive field is shown next to its receptive field in one part of the map, where the pattern is clearly different.</p>
+        <h2 class="long"><span>At some moments, the <em class="is-shape">whole pattern</em> changes.</span> <span>A site then responds to a different mix of sounds than it usually does.</span></h2>
+      </section>
+      <section class="panel" id="people">
+        <p class="sr-only">Six maps, one for each participant, colored by the kind of change that was largest at each place. All four kinds appear in every map.</p>
+        <h2 class="long"><span>Those maps showed one participant’s day. In all six, the biggest change depended on the context:</span> <span>how <em class="is-gain">strongly</em> sites respond, the <em class="is-rate">speed</em> they follow, the <em class="is-freq">frequencies</em> they favor or the <em class="is-shape">whole pattern</em>.</span></h2>
+      </section>
+      <section class="panel" id="flexible">
+        <p class="sr-only">A plot of 217 sites, colored from sound to context as on the brain. The receptive fields of those that follow about one change in sound per second changed by 45 percent with context at the middle site, and up to 120 percent. Those that follow about four changes per second changed by about 10 percent.</p>
+        <h2 class="long"><span>But some sites change far more than others. Why?</span> <span>How a site responds to <em class="is-sound">sound</em> alone gives us a strong hint.</span></h2>
+        <p class="second long late"><span>In five of six participants, sites that usually follow slow changes in sound shift the most.</span> <span>Sites that follow fast ones, many of them near primary auditory cortex, barely shift.</span></p>
+      </section>
+      <section class="panel" id="paper">
+        <p class="sr-only">The recording sites on the brain, blue near primary auditory cortex, where sound alone explains most of the prediction, and more orange farther away, where context contributes more.</p>
+        <h2 class="long"><span>So the brain does not always respond to <em class="is-sound">speech</em> in the same way throughout the day.</span> <span>The farther from primary auditory cortex, the more its response depends on <em class="is-context">what we are doing</em>.</span> <span>In our new paper, we show that this gradient is an organizing principle of human auditory cortex.</span></h2>
+        <div class="details">
+          <h3>Behavioral context dynamically modulates the processing of sound and speech in human auditory cortex</h3>
+          <p class="authors"><span>Richard Antonello</span>, <span>Amirhossein Khalilian-Gourtani</span>, <span>Bella Qian</span>, <span>Linyang He</span>, <span>Gavin Mischler</span>, <span>Faxin Zhou</span>, <span>Adeen Flinker</span> and <span>Nima Mesgarani</span></p>
+          <p class="status">Manuscript in preparation</p>
+        </div>
+      </section>
+
+      <div class="keys" id="keys" role="group" aria-label="What the participant was doing">
+        <button type="button" data-behavior="spoken" aria-label="Being spoken to"></button><button type="button" data-behavior="task" aria-label="Doing a task"></button><button type="button" data-behavior="unattended" aria-label="Idle"></button><button type="button" data-behavior="phone" aria-label="On their phone"></button><button type="button" data-behavior="rest" aria-label="Resting, eyes closed"></button>
+      </div>
+      <button class="say" id="say" type="button" aria-label="Play the sentence: It’s supposed to snow tonight."><svg viewBox="0 0 20 20" aria-hidden="true"><path class="play" d="M7 5.2v9.6L14.6 10Z"/><path class="pause" d="M7.2 5.5v9M12.8 5.5v9"/></svg><span>Listen</span></button>
+      <div class="pins" id="pins" role="group" aria-label="Contexts from other moments, from similar to very different">
+        <button type="button" data-pin="0">1</button><button type="button" data-pin="1">2</button><button type="button" data-pin="2">3</button><button type="button" data-pin="3">4</button><button type="button" data-pin="4">5</button>
+      </div>
+      <div class="tabs" id="tabs" role="group" aria-label="Aspects of the receptive field">
+        <button type="button" data-go="gain">Gain</button><button type="button" data-go="rate">Modulation rate</button><button type="button" data-go="freq">Frequency tuning</button><button type="button" data-go="shape">Divergence</button>
+      </div>
+
+      <button class="next" id="next" type="button" aria-label="Scroll down to continue"><span>Scroll down</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v13M4.8 11 10 16.2 15.2 11"/></svg></button>
+      <nav class="dots" id="dots" aria-label="Panels"></nav>
+      <p class="sr-only" id="live" role="status" aria-live="polite"></p>
+      <p class="trouble" id="trouble" hidden>Some of the figures could not load. <button type="button" id="retry">Try again</button></p>
+    </div>
+  </main>
+  <noscript><p class="trouble">This tutorial needs JavaScript for its figures.</p></noscript>
+</body>
+</html>
