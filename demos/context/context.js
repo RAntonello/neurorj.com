@@ -1,14 +1,17 @@
 import { createDots } from './dots.js';
 import { landscape, resample, between } from './landscape.js';
-import { createNetwork, SOUND } from './network.js';
+import { createNetwork, SOUND, SECONDS as SHOWN } from './network.js';
 import { createThreads } from './threads.js';
 import { createBrain } from './brain.js';
+import { createListener } from './listen.js';
+import { canListen } from './mic.js';
+import { createTrial } from './trial.js';
 
 const $ = id => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const stage = $('stage'), canvas = $('scene'), layer = $('dots-layer'), over = $('net-layer'), ctx = canvas.getContext('2d'); let card = null; try { card = createThreads(over); } catch (e) { console.warn(e.message); }
 const panels = [...document.querySelectorAll('.panel')], LAST = panels.length - 1;
-const [DAY, RECORD, NETWORK, CONTEXT, BETTER, WHERE, FIELD, SWAP, MAP, DISTANCE, FOUR, GAIN, RATE, FREQ, SHAPE, PEOPLE, FLEXIBLE, PAPER] = panels.keys();
+const [DAY, RECORD, NETWORK, CONTEXT, BETTER, WHERE, FIELD, SWAP, MAP, DISTANCE, FOUR, GAIN, RATE, FREQ, SHAPE, PEOPLE, TRY, FLEXIBLE, PAPER] = panels.keys();
 
 // Color. Blue is sound, orange is the room, purple is the two together. Behaviors and aspects keep their colors from Figs. 3 and 4.
 const INK = '#26272b', SOFT = '#6d6873', LINE = '#d9d4db', WIRE = '#b3acb6', BLUE = '#0b72ad', ORANGE = '#d2600f', PURPLE = '#8442a3', SLATE = '#47525f';
@@ -28,7 +31,7 @@ const box = (x, y, w, h, a = 1) => ({ x, y, w, h, a });
 const glide = (A, B, t) => { const o = {}; for (const k in A) o[k] = typeof A[k] === 'number' ? mix(A[k], B[k], t) : A[k]; return o; };
 
 /* ---------- Scroll. Each panel holds still, then hands over to the next. ---------- */
-const hold = panels.map(() => .5), move = panels.map(() => .5); hold[DAY] = .85; hold[RECORD] = .55; for (const i of [NETWORK, CONTEXT, SWAP, MAP, DISTANCE]) hold[i] = .7; for (const i of [GAIN, RATE, FREQ, SHAPE]) hold[i] = .42; for (const i of [GAIN, RATE, FREQ]) move[i] = .4; move[CONTEXT] = .66; hold[LAST] = .12;
+const hold = panels.map(() => .5), move = panels.map(() => .5); hold[DAY] = .85; hold[RECORD] = .55; for (const i of [NETWORK, CONTEXT, SWAP, MAP, DISTANCE]) hold[i] = .7; for (const i of [GAIN, RATE, FREQ, SHAPE]) hold[i] = .42; for (const i of [GAIN, RATE, FREQ]) move[i] = .4; move[CONTEXT] = .66; hold[TRY] = .7; hold[LAST] = .12;
 const start = [0]; for (let i = 1; i <= LAST; i++) start[i] = start[i - 1] + hold[i - 1] + move[i - 1];
 $('story').style.setProperty('--screens', (start[LAST] + hold[LAST] + 1).toFixed(3));
 let W = 0, H = 0, dpr = 1, zoom = 1, phone = false, squat = false, narrow = false, p = 0, held = 0, active = -1, now = 0, last = 0, dirty = true, L = null;
@@ -58,7 +61,7 @@ async function load() {
   await all([
     get('sites.json', 'json').then(setSites), image('brain.webp').then(v => { img.brain = v; }), Promise.all([get('net.json', 'json'), get('net.bin', 'arrayBuffer')]).then(([v, b]) => { net = createNetwork(v, b, { sound: BLUE, context: ORANGE, both: PURPLE }); pulse = Array(272).fill(-1); v.sites.forEach((n, j) => { pulse[n] = j; }); }),
     Promise.all([get('brain.json', 'json'), get('brain.bin', 'arrayBuffer')]).then(([v, b]) => makeBrain(v, b)).catch(e => console.warn('The brain stays a picture', e.message)), image('room-illustration.webp').then(v => { img.room = v; }), get('results.json', 'json').then(v => { results = v; }), get('fields.bin', 'arrayBuffer').then(setFields),
-    Promise.all([get('sentence.json', 'json'), get('sentence.bin', 'arrayBuffer')]).then(setSentence), get('swap.json', 'json').then(v => { swap = v; }), get('swap-context.bin', 'arrayBuffer').then(b => { contexts = new Uint8Array(b); }), get('swap-sound.bin', 'arrayBuffer').then(b => { swapSound = resample(Float32Array.from(new Uint8Array(b), v => v / 255), 60, 16, 420, 42); }), get('people.bin', 'arrayBuffer').then(b => { people = new Uint8Array(b); })
+    Promise.all([get('sentence.json', 'json'), get('sentence.bin', 'arrayBuffer')]).then(setSentence), get('swap.json', 'json').then(v => { swap = v; }), get('swap-context.bin', 'arrayBuffer').then(b => { contexts = new Uint8Array(b); }), listener.load().then(able => { if (!able) silent(sounds, 3); placed = ''; }), get('swap-sound.bin', 'arrayBuffer').then(b => { swapSound = resample(Float32Array.from(new Uint8Array(b), v => v / 255), 60, 16, 420, 42); }), get('people.bin', 'arrayBuffer').then(b => { people = new Uint8Array(b); }), trial.load().then(async () => { if (!canListen() || !trial.able() || !await get('encoder-context.json', 'json').then(() => true, () => false)) silent(picks, 17); })
   ]);
   $('trouble').hidden = !failed; reel(); prepare();
 }
@@ -107,7 +110,7 @@ function layout() {
   f = block(RECORD, small ? 372 : squat ? 214 : 596, { wide: 1220, share: .91 }); { const side = small ? 0 : (squat ? 84 : 122 * z), bw = small ? 0 : f.w * .26, x = f.x + side, w = f.w - side - (small ? 0 : bw + f.w * .06), line = small ? 18 : squat ? 12 : 30 * z, open = small ? 34 : squat ? 16 : 44 * z, n = 5, g = small ? 4 : 8 * z, fw = Math.min((w - g * (n - 1)) / n, squat ? 74 : 1e3), fh = fw * .625, words = small ? 22 : squat ? 16 : 28 * z, lab = small ? 20 : 0, rest = f.h - line - open - fh - words - 3 * lab - (small ? 6 : squat ? 14 : 44 * z) - (small || squat ? 0 : 24 * z), hs = rest * .33;
     L.timeline = { ...box(x, f.y, w, line), px: (w - pause * .3) / CLIPS, py: line / ROWS, per: CLIPS, first: LABELED, rows: ROWS, gap: 0, pause: pause * .3, lines: 1 }; let y = f.y + line + open + lab; L.frames = { x, y, w: fw, h: fh, step: (w - fw) / (n - 1), n }; y += fh; L.words = box(x, y + (small ? 5 : 8 * z), w, words); y += words + (small ? 2 : squat ? 4 : 18 * z) + lab; L.hearing = box(x, y, w, hs); y += hs + (small ? 4 : squat ? 8 : 26 * z) + lab; L.activity = box(x, y, w, rest - hs); L.side = side; if (bw) L.brain[RECORD] = brainIn(f.x + f.w - bw / 2, mix(L.hearing.y, y + rest - hs, .34), bw); }
   // The network, then the network with context. Both share one size and differ only in height, so nothing jumps.
-  { const a = block(NETWORK, small ? 190 : squat ? 170 : 320, { wide: 1240, share: .92, note: 38 * z }), b = block(CONTEXT, small ? 300 : squat ? 236 : 580, { wide: 1240, share: .92 }); let u = Math.min(a.w / 1234, a.h / 262), up = Math.min(330 * u, b.h - 222 * u); if (up < 240 * u) { u = b.h / 462; up = 240 * u; } const x = (W - 1234 * u) / 2, y = [a.y + a.h / 2, b.y + b.h - 126 * u - Math.max(0, b.h - up - 222 * u) / 2]; L.net = { u, up, x, y }; for (const [i, k] of [[NETWORK, 0], [CONTEXT, 1]]) L.brain[i] = brainIn(x + 1069 * u, y[k] - 6 * u, 330 * u); }
+  { const row = $('sounds').offsetHeight, curve = small ? 78 : 0, a = block(NETWORK, small ? 104 : squat ? 150 : 270, { wide: 1240, share: .92, control: row + curve, note: 40 * z }), b = block(CONTEXT, small ? 300 : squat ? 236 : 580, { wide: 1240, share: .92 }); let u = Math.min(a.w / 1234, a.h / 262), up = Math.min(330 * u, b.h - 222 * u); if (up < 240 * u) { u = b.h / 462; up = 240 * u; } const x = (W - 1234 * u) / 2, y = [a.y + a.h / 2, b.y + b.h - 126 * u - Math.max(0, b.h - up - 222 * u) / 2]; L.net = { u, up, x, y, row: a.control + curve, reply: small ? box(W * .3, a.control + 14, W * .7 - 20, 42) : box(x + 976 * u, a.control + (squat ? -4 : -3 * z), 258 * u, squat ? 28 : 75 * z) }; for (const [i, k] of [[NETWORK, 0], [CONTEXT, 1]]) L.brain[i] = brainIn(x + 1069 * u, y[k] - 6 * u, 330 * u); }
   // Accuracy, and where
   f = block(BETTER, small ? 280 : squat ? 200 : 420, { wide: 1200, share: .88, note: 30 * z });
   L.plot = box(f.x, f.y + (small ? 40 : 56 * z), f.w, f.h - (small ? 74 : 108 * z)); swarmed = null;
@@ -144,6 +147,12 @@ function layout() {
   }
   // Everyone
   f = block(PEOPLE, small ? 350 : squat ? 214 : 640, { wide: 1120 }); { const c = squat ? 6 : 3, r = 6 / c, lab = small ? 16 : 22 * z, foot = 4, g = small ? 8 : 26 * z, fit = Math.min((f.w - (c - 1) * g) / c, (f.h - foot - r * lab - (r - 1) * g * .4) / r), s = fit, x0 = f.cx - (c * s + (c - 1) * g) / 2; const snap = v => Math.round(v * dpr) / dpr; L.slots = [...Array(6).keys()].map(i => box(snap(x0 + (i % c) * (s + g)), snap(f.y + (f.h - foot - r * lab - (r - 1) * g * .4 - r * s) / 2 + lab + (i / c | 0) * (s + lab + g * .4)), s, s)); }
+  // The reader's own context and sound: the map, then the sound above the response to it, then the brain
+  f = block(TRY, small ? 400 : squat ? 214 : 452, { wide: 1240, share: .92, note: 26 * z }); {
+    const row = $('again').offsetHeight || 40, name = small ? 14 : squat ? 14 : 24 * z;
+    if (small) { const s = Math.min(f.w * .52, f.h * .5), y = f.y + s + 30, h = f.y + f.h - y - row - 10; L.map[TRY] = box(f.x, f.y, s, s); L.brain[TRY] = brainIn(f.x + f.w - f.w * .22, f.y + s * .52, f.w * .44); L.try = { strip: box(f.x, y, f.w, h * .36), curve: box(f.x, y + h * .36 + 20, f.w, h * .64 - 22), row: y + h + 8, x: (W - $('again').offsetWidth) / 2 }; }
+    else { const s = Math.min(f.h - name, f.w * .36), bw = f.w * .285, gap = f.w * .05, x = f.x + s + gap, w = f.w - s - bw - 2 * gap, body = f.h - row - name - (squat ? 6 : 26 * z), top = f.y + name; L.map[TRY] = box(f.x, top, s, s); L.brain[TRY] = brainIn(f.x + f.w - bw / 2, top + body * .5, bw); L.try = { strip: box(x, top, w, body * .38), curve: box(x, top + body * .38 + (squat ? 18 : 40 * z), w, body * .62 - (squat ? 18 : 40 * z)), row: f.y + f.h - row, x: x - (squat ? 0 : 9.5 * z) }; }
+  }
   // Slow and fast sites, then the paper
   f = block(FLEXIBLE, small ? 320 : squat ? 210 : 480, { wide: 1100, note: 26 * z }); L.scatter = box(f.x + (small ? 34 : 56 * z), f.y + (small ? 18 : 26 * z), f.w - (small ? 40 : 64 * z), f.h - (small ? 44 : 92 * z)); L.brain.pass = brainIn(f.cx, f.cy, Math.min(f.w * .92, f.h * ASPECT));
   {
@@ -203,6 +212,54 @@ const audio = new Audio('audio/snow.mp3'); audio.preload = 'none'; const playing
 $('say').addEventListener('click', () => { if (audio.paused) { scrub = null; audio.currentTime = 0; audio.play().catch(() => {}); } else audio.pause(); });
 for (const e of ['play', 'pause', 'ended']) audio.addEventListener(e, () => { $('say').classList.toggle('is-playing', playing()); if (e === 'ended') heardAt = now; dirty = true; }); let heardAt = 0;
 
+// The sounds that the reader plays to the model. The room's recording gives way to them, and returns once the reader has left the slide.
+const silent = (row, slide) => { row.at(-1).hidden = true; const said = document.querySelector(`[data-with-mic="${slide}"]`); if (said) said.hidden = true; };   // no microphone here
+const sounds = [...document.querySelectorAll('#sounds button')], live = Eased(7), CALLED = { speech: 'speech', piano: 'piano', rain: 'rain', tone: 'rising tone', mic: 'your voice' }; let excuse = 0; const PRIVATE = 'The sound stays on this device.';
+const listener = createListener({ get, color: BLUE, levels: SOUND, changed: problem => {
+  const on = listener.on; sounds.forEach(b => b.setAttribute('aria-pressed', String(on?.name === b.dataset.sound))); const beside = $('private'), show = s => { beside.hidden = !s; if (s) beside.textContent = s; placed = ''; dirty = true; }; clearTimeout(excuse); excuse = 0; show(on?.name === 'mic' ? PRIVATE : problem); { const m = sounds.at(-1), hears = on?.name === 'mic' && !on.asking; m.querySelector('span').textContent = hears ? 'Stop' : 'Your voice'; m.classList.toggle('is-live', hears); }
+  if (problem) { $('live').textContent = problem; excuse = setTimeout(() => { excuse = 0; show(); }, 6000); } else if (on && !on.asking) $('live').textContent = on.name === 'mic' ? 'The model hears your microphone.' : `Playing: ${CALLED[on.name]}.`; else if (listener.strong) $('live').textContent = `The model predicted a strong response at ${listener.strong} of 45 sites.`; dirty = true;
+} });
+sounds.forEach(b => { b.addEventListener('click', () => { touched[NETWORK] = true; listener.choose(b.dataset.sound); }); b.addEventListener('pointerenter', () => listener.ready()); }); { const m = sounds.at(-1), tell_ = on => { if (listener.on?.name === 'mic' || excuse) return; $('private').hidden = !on; $('private').textContent = PRIVATE; placed = ''; dirty = true; }; for (const [e, on] of [['pointerenter', 1], ['focus', 1], ['pointerleave', 0], ['blur', 0]]) m.addEventListener(e, q => { if (q.pointerType === 'touch') return; tell_(on); if (on) listener.prepare(); }); }   // the model is fetched as soon as it may be needed if (!canListen()) silent(sounds, 3);
+document.addEventListener('visibilitychange', () => { if (document.hidden) listener.stop(); });
+// Once a sound has ended, the slide goes back to its strongest moment. The reader can then move through it.
+const back = Eased(4), calm = Eased(1.5, 1); let quietFor = 0, soundFor = 0, chosenTime = null, held_ = null; const looksBack = () => quietFor > .35;
+// What the network shows eases from one state into the next, so that nothing blinks on the way. Looking back, every stage shows the same moment.
+function nowHeard() {
+  if (live.v <= 0 || !listener.used) return held_ = null; const dt = Math.min(.1, (now - last) / 1000), want = looksBack() ? listener.look(0, back.goal) : listener.look(LAG), k = !held_ || reduced.matches ? 1 : looksBack() ? 1 - Math.exp(-dt * (chosenTime == null ? 4 : 15)) : soundFor < .5 ? 1 - Math.exp(-dt * 12) : 1;
+  held_ ||= { layers: want.layers.map(a => a.slice()), sites: want.sites.slice(), sound: want.sound.slice() }; let far = 0; [...want.layers, want.sites, want.sound].forEach((w, i) => { const h = [...held_.layers, held_.sites, held_.sound][i]; for (let n = 0; n < w.length; n++) { const d = w[n] - h[n]; h[n] += d * k; if (Math.abs(d) > far) far = Math.abs(d); } }); if (far > .004 && k < 1) moving = true; return held_;
+}
+let mine = 6;   // one of the 45 sites, in their middle and typical of them
+// On a later slide the reader chooses the context as well. The same buttons serve there.
+const again_ = $('sounds').cloneNode(true); again_.id = 'again'; $('sounds').after(again_); const picks = [...again_.children];
+const trial = createTrial({ get, changed: (problem, quietly) => {
+  if (quietly) return void (dirty = true); const beside = $('private'), hears = !!trial.mic; clearTimeout(excuse); excuse = 0; const show = s => { beside.hidden = !s; if (s) beside.textContent = s; placed = ''; dirty = true; }; show(hears || trial.asking ? PRIVATE : problem);
+  const m = picks.at(-1); m.querySelector('span').textContent = hears ? 'Stop' : 'Your voice'; m.classList.toggle('is-live', hears); if (problem) { $('live').textContent = problem; excuse = setTimeout(() => { excuse = 0; show(); }, 6000); } if (hears) { if (tried.sound !== 'mic') tried.last = tried.sound; tried.sound = 'mic'; } else if (tried.sound === 'mic' && !trial.own) { tried.sound = tried.last || 'tone'; tried.chosen = false; } press(); dirty = true;
+} });
+const tried = { k: -1, old: -1, over: -1, sound: 'tone', t: 0, playing: false, begun_: 0, chosen: false, site: 15, sure: 1, now: null, before: null, seen: 0 }, tunes = {}, tuneOf = n => tunes[n] ||= Object.assign(new Audio(`audio/${n}.mp3`), { preload: 'auto' });
+const press = () => picks.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sound === 'mic' ? trial.asking || !!trial.mic : tried.playing && tried.sound === b.dataset.sound)), picks.forEach(b => b.classList.toggle('is-loaded', tried.sound === b.dataset.sound)));
+function hush() { for (const a of Object.values(tunes)) a.pause(); tried.playing = false; if (trial.mic || trial.asking) trial.stop(); press(); }
+function put_on(name) {   // a sound for the chosen square
+  touched[TRY] = true; const same = tried.sound === name && (tried.playing || trial.mic || trial.asking); hush(); if (same) return; tried.chosen = false; if (name === 'mic') { trial.record(tried.k); return; }
+  tried.sound = name; tried.t = 0; tried.playing = true; tried.begun_ = 0; const a = tuneOf(name); a.currentTime = 0; a.play().catch(() => {}); press(); $('live').textContent = `Playing: ${CALLED[name]}.`; dirty = true;
+}
+picks.forEach(b => { b.addEventListener('click', () => put_on(b.dataset.sound)); b.addEventListener('pointerenter', e => { if (b.dataset.sound !== 'mic') return tuneOf(b.dataset.sound); if (e.pointerType !== 'touch') trial.prepare(); }); });
+function settle(k) { if (k < 0 || k === tried.k) return; tried.old = tried.k; tried.k = k; if (tried.sound === 'mic') { if (trial.mic) trial.stop(); trial.again(k); } dirty = true; }   // the square chosen before stays for comparison
+const square = () => tried.over >= 0 && !trial.mic ? tried.over : tried.k, lengthOf = () => { const r = trial.response(tried.sound, square()); return r ? r.frames / r.fps : 5; }, bestOf = () => { if (tried.sound === 'mic') { const r = trial.own?.last; if (!r) return 0; let best = 0, at = 0; for (let f = 0; f < r.known; f++) { const v = r.v[f * 45 + tried.site]; if (v > best) { best = v; at = f; } } return at / r.fps; } return trial.data.sounds.find(q => q.name === tried.sound).turn[tried.site] / trial.data.fps; };
+const TOUR = 2.3; function wander() {   // until the reader takes over, the choice moves through four situations
+  const D = trial.data; if (!D) return; if (tried.k < 0) { tried.k = D.tour[0]; tried.t = bestOf(); } if (active !== TRY || p !== TRY || touched[TRY] || reduced.matches) return; const i = Math.floor(Math.max(0, arrived(TRY) - 1.6) / TOUR) % D.tour.length; settle(D.tour[i]);
+}
+function tryOut(dt) {   // once for every picture
+  if (!trial.data) return; const here = Math.abs(p - TRY) < .14; if (!here && (tried.playing || trial.mic || trial.asking)) hush(); wander(); if (trial.tick()) dirty = true;
+  if (trial.mic) tried.t = Math.max(0, trial.own.seconds - .12); else if (tried.playing) { const a = tunes[tried.sound], real = !a.paused && a.currentTime > 0; tried.begun_ += dt; if (real || tried.t > 0 || tried.begun_ > .9) tried.t += dt; if (real && Math.abs(a.currentTime - tried.t) > .05) tried.t += (a.currentTime - tried.t) * (Math.abs(a.currentTime - tried.t) > .3 ? 1 : .15); if (tried.t >= lengthOf()) { tried.playing = false; press(); } dirty = true; }
+  else if (!tried.chosen) { const g = bestOf(), n = soft(tried.t, g, 4); if (n !== tried.t) { tried.t = n; dirty = true; } }
+}
+function listen() {   // once for every picture, before it is drawn
+  const near_ = Math.abs(p - NETWORK) < .14, dt = (now - last) / 1000; if (!near_ && listener.on) listener.stop(); if (listener.tick(dt)) dirty = true; live.to(near_ && listener.used ? 1 : 0); if (!near_ && live.v < .01 && listener.used) listener.wipe();
+  if (active === NETWORK && arrived(NETWORK) > 1.2) listener.ready(); if (listener.active || !listener.used) { quietFor = 0; soundFor = listener.active ? soundFor + dt : 0; chosenTime = null; back.to(0); } else { soundFor = 0; quietFor += dt; if (looksBack()) { back.to(chosenTime ?? listener.strongest()); if (chosenTime != null) back.v = chosenTime; } } calm.to(near_ && listener.used || p > PEOPLE && p < FLEXIBLE ? 0 : 1);
+}
+const predicted = (j, k) => { const m = live.v, a = m < 1 ? net.site(j, netTime(), k) : 0; return m > 0 && heardNow ? mix(a, clamp(heardNow.sites[j] / TOP), m * (1 - k)) : a; }; let heardNow = null;
+const TOP = 1.25, LAG = .15;   // the top of every site's scale, which only the strongest reach, and the seconds from one stage to the next
+
 /* ---------- The dots of the day ---------- */
 // Which situation is lit. When it changes, one fades into the other.
 const spot = { from: 0, to: 0 };
@@ -237,6 +294,7 @@ function dayState() {
   if (p <= GAIN) return { ...S, go: 1, a: 2, b: 2, map: L.map[GAIN], alpha: smooth(.36, .86, p === GAIN ? 1 : t), strict: true, ...aim(above, glow.step()) };
   if (p <= SHAPE) { const i = Math.min(Math.floor(p), SHAPE - 1), u = p - i; return { ...S, go: 1, a: 2 + i - GAIN, b: 3 + i - GAIN, mix: smooth(.2, .8, u), map: L.map[GAIN], strict: true, ...aim(above, glow.step()) }; }
   if (p <= PEOPLE) { const u = p === PEOPLE ? 1 : t, e = ease(clamp((u - .36) / .5)); return { ...S, go: 1, a: 5, b: 6, mix: smooth(.02, .34, u), map: glide(L.map[GAIN], L.slots[1], e), size: mix(S.size, Math.max(1.1, L.slots[1].w / 100 * .95), e), alpha: 1 - smooth(.92, 1, u) }; }
+  if (p <= TRY) { const u = p === TRY ? 1 : t, e = ease(clamp((u - .12) / .7)); return { ...S, go: 1, a: 6, b: 1, mix: smooth(.3, .8, u), map: glide(L.slots[1], L.map[TRY], e), size: mix(Math.max(1.1, L.slots[1].w / 100 * .95), S.size * .95, e), alpha: smooth(0, .06, u) * mix(1, .8, e) * (1 - tiled()) }; }
   return null;
 }
 
@@ -302,8 +360,21 @@ let begun = 0;   // the model always starts as someone walks up and a conversati
 const netTime = () => reduced.matches ? 28.6 : (now - begun) / 1000 + 20.6, withContext = () => smooth(NETWORK + .25, CONTEXT - .04, p);
 function drawNetwork() {
   if (!net || !scenes || !sites || p <= RECORD + .46 || p >= CONTEXT + .55) return; const a = p < NETWORK ? smooth(.46, .94, p - RECORD) : p > CONTEXT ? 1 - smooth(.02, .55, p - CONTEXT) : 1, B = track(L.brain), k = withContext(), g = netPlace(mix(...L.net.y, travel(clamp(p - NETWORK)))), t = netTime(); if (!B) return; ctx.save(); ctx.globalAlpha = a;
-  net.draw(ctx, g, t, k, net.meta.sites.map(n => siteXY(B, n)), dpr, phone, card); const s = L.small ? 12 : 15.5, under = L.small ? 12 : 21 * zoom, foot = L.small || squat ? g.sound.y + g.sound.h + under : g.y + g.R + 17 * zoom; text('sound', g.sound.x, foot, { color: BLUE, weight: 600, size: s }); if (!L.small && !squat) text(k < .5 ? 'encoding model' : 'sound encoding model', g.discs[1], foot, { color: blend(BLUE, PURPLE, k), weight: 600, size: s, align: 'center', a: Math.abs(k - .5) * 2 }); if (!L.small) text('predicted response', B.x + B.w, foot, { color: blend(BLUE, PURPLE, k), weight: 600, size: s, align: 'right' });
+  const m = live.v * (1 - k), who = net.meta.sites.map(n => siteXY(B, n)); net.draw(ctx, g, t, k, who, dpr, phone, card, m > 0 && heardNow ? { m, now: heardNow, strip: listener.strip } : null); drawReply(g, m); const s = L.small ? 12 : 15.5, under = L.small ? 12 : 21 * zoom, foot = L.small || squat ? g.sound.y + g.sound.h + under : g.y + g.R + 17 * zoom; text('sound', g.sound.x, foot, { color: BLUE, weight: 600, size: s }); if (!L.small && !squat) text(k < .5 ? 'encoding model' : 'sound encoding model', g.discs[1], foot, { color: blend(BLUE, PURPLE, k), weight: 600, size: s, align: 'center', a: Math.abs(k - .5) * 2 }); if (L.small) text('predicted response', L.net.reply.x + L.net.reply.w, L.net.reply.y - 3, { color: BLUE, weight: 600, size: s, align: 'right', a: besideNet() }); else text('predicted response', B.x + B.w, foot, { color: blend(BLUE, PURPLE, k), weight: 600, size: s, align: 'right' });
   if (k > 0) { ctx.globalAlpha = a * k; const V = g.video, y = V.y + V.h + under, now_ = scenes ? sceneAt(sceneTime()) : null; text('video', V.x, y, { color: ORANGE, weight: 600, size: s }); if (now_ && !L.small) text(NAMES[now_], V.x + V.w, y, { color: DARK[now_], weight: 600, size: 13.5, align: 'right' }); const top = g.context.y + g.context.ry, low = g.y - g.R; text('features', mix(g.context.x + g.context.rx, g.discs[1] + g.R * .4, .5) + (L.small ? 8 : 22 * zoom), mix(top, low, .5), { color: ORANGE, weight: 600, size: s }); if (!squat) text('world model', g.context.x, g.context.y - g.context.ry - (L.small ? 9 : 17 * zoom), { color: ORANGE, weight: 600, size: s, align: 'center' }); } ctx.restore();
+}
+
+// The ringed site and its predictions over the last few seconds. The dot on the curve is what the brain shows now, and once a sound has ended it can be moved.
+function drawReply(g, m) {
+  const a = besideNet(), R = L.net.reply, S = g.sound, y = R.y + R.h, t = netTime(), off = back.v / SHOWN, size = L.small ? 11 : 14, under = L.small ? 9 : 14 * zoom; if (a <= 0) return; ctx.save(); ctx.globalAlpha *= a; for (const b of [R, S]) { const Y = b.y + b.h, f = ctx.createLinearGradient(b.x, 0, b.x + b.w * .3, 0); f.addColorStop(0, 'rgba(207,222,233,0)'); f.addColorStop(1, '#cfdee9'); line([[b.x, Y], [b.x + b.w, Y]], f, 1.2); }
+  const curve = (value, q, dotAt) => { if (q <= .01) return; const P = [], n = Math.ceil(R.w / 1.6), Y = v => y - clamp(v / TOP) * R.h; for (let i = 0; i <= n; i++) P.push([R.x + R.w * i / n, Y(value(SHOWN * (1 - i / n)))]); ctx.save(); ctx.globalAlpha *= q; filled(P, y, BLUE, .16); const fade = ctx.createLinearGradient(R.x, 0, R.x + R.w * .25, 0); fade.addColorStop(0, rgba(BLUE, .3)); fade.addColorStop(1, BLUE); line(P, fade, L.small ? 1.6 : 2.2); dot(R.x + R.w * (1 - dotAt), Y(value(SHOWN * dotAt)), L.small ? 3.4 : 5, BLUE, '#fff', 1.6); ctx.restore(); };
+  curve(ago => TOP * net.site(mine, t - ago, 0), 1 - m, 0); if (listener.used) curve(ago => listener.reply(4 * LAG + ago, mine), m, Math.max(0, back.v - 4 * LAG) / SHOWN);
+  // the moment that is shown, on the picture of the sound
+  { const q = m * smooth(.02, .25, back.v), x = S.x + S.w * (1 - off); if (q > 0) { ctx.save(); ctx.globalAlpha *= q; line([[x, S.y - 3], [x, S.y + S.h + 3]], 'rgba(255,255,255,.9)', 4); line([[x, S.y - 3], [x, S.y + S.h + 3]], INK, 1.4); if (chosenTime == null && !L.small) { const r = 9.5 * zoom, Y = S.y + S.h; dot(x, Y, r / (1 + (zoom - 1) * .7), '#fff', INK, 1.4); for (const d of [-1, 1]) line([[x + d * r * .22, Y - r * .32], [x + d * r * .56, Y], [x + d * r * .22, Y + r * .32]], INK, 1.5); } ctx.restore(); } }
+  // the name of each sound, above its picture and under the response to it, for as long as any of it is in view
+  ctx.font = `560 ${squat ? 12 : size * zoom}px Sans, Arial, sans-serif`; const named = (list, b, Y, shift, q) => { let next = Infinity; for (const n of [...list].reverse()) { const from = b.x + b.w * (1 - (n.from - shift) / SHOWN), to = b.x + b.w * (1 - Math.max(0, n.to - shift) / SHOWN), w = ctx.measureText(n.called).width, x = clamp(from, b.x, b.x + b.w - w); if (n.from < shift || to < b.x + Math.min(w, 26)) continue; text(n.called, x, Y, { color: BLUE, weight: 560, size, a: q * smooth(0, .25, n.from - shift) * smooth(b.x, b.x + 40, to) * (x + w + 8 > next ? 0 : 1) }); next = x; } };
+  const list = m > 0 ? listener.names.map(n => ({ ...n, called: CALLED[n.name] })) : [], top = S.y - (L.small ? 9 : 13 * zoom); named(list, S, top, 0, m); if (!squat) named(list, R, y + under, 4 * LAG, m); text('hospital room', S.x, top, { color: BLUE, weight: 560, size, a: 1 - m });
+  ctx.restore();
 }
 
 // The brain turns a little from side to side. At rest it is seen exactly from the left, like the picture that stands in for it.
@@ -314,7 +385,7 @@ const HEADS = [RECORD, NETWORK, CONTEXT, WHERE, FIELD, SWAP, PAPER], sways = () 
 const again = (canvas, make, lost) => { canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost?.(); dirty = true; }); canvas.addEventListener('webglcontextrestored', () => { make(); dirty = true; }); };
 function makeBrain(v, b) { solid = createBrain(v, b, { ...MNI, y: MNI.y + EDGE, w: MNI.w + 2 * EDGE }); if (!solid) return; MID = v.mid; solid.born = performance.now(); again(solid.canvas, () => makeBrain(v, b), () => { solid = null; }); }
 again(over, () => { card = createThreads(over); });
-function sway() { if (sways()) swing += Math.min(60, now - last) / 1000; turned3 = solid && !reduced.matches ? SWING * Math.sin(swing / 15 * 2 * Math.PI) : 0; }
+function sway() { if (sways()) swing += Math.min(60, now - last) / 1000; turned3 = solid && !reduced.matches ? SWING * Math.sin(swing / 15 * 2 * Math.PI) * calm.step() : 0; }   // it holds still while the reader compares sounds
 const scatterXY = i => { const b = L.scatter; return [b.x + Math.log(sites.rate[i] / .6) / Math.log(6.2 / .6) * b.w, b.y + b.h * (1 - sites.change[i] / 1.25)]; };
 // The bar shows what the sound-only model can do on average, and ends at zero on the scale below. Every site starts there. Then context is added, each
 // site moves by the change in its accuracy, and the bar grows by their average.
@@ -346,29 +417,35 @@ let brains = null, soon = 0; const prepare = () => { clearTimeout(soon); soon = 
 function brainAt(w) {
   brains ||= [...new Set([L.brain[WHERE], L.brain[SWAP], L.brain[PAPER], L.brain[RECORD], L.brain[NETWORK]].filter(Boolean).map(b => Math.round(b.w * dpr)))].sort((a, b) => a - b).map(w => { const c = Object.assign(document.createElement('canvas'), { width: w, height: Math.round(w / ASPECT) }), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img.brain, 0, 0, c.width, c.height); return c; }); return brains.find(c => c.width >= w * dpr - 1) || brains.at(-1);
 }
+const onward = () => ease(clamp((p - TRY - .1) / .46));   // from the reader's slide to the next
 function drawBrain() {
-  if (!img.brain) return; let b, a; const e = p - FLEXIBLE; if (e > -1 && e < 0) { b = L.brain.pass; a = smooth(.3, .52, e + 1) * (1 - smooth(.66, .9, e + 1)) * .9; } else if (e >= 0 && e < 1) { b = L.brain[PAPER]; a = smooth(.45, .9, e); } else if (p > BETTER - .5 && p < WHERE) { b = L.brain[WHERE]; a = smooth(.12, .55, p - BETTER); } else { b = track(L.brain); if (!b) return; a = b.a; }
-  if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; const q = solid ? clamp((now - solid.born) / 600) : 0; if (q < 1 && img.brain) ctx.drawImage(brainAt(b.w), b.x, b.y, b.w, b.h); if (q > 0) { ctx.globalAlpha = a * q; const k = b.w / MNI.w, w = Math.round((MNI.w + 2 * EDGE) * k * dpr), h = Math.round(b.h * dpr); ctx.drawImage(solid.draw(w, h, turned3), 0, 0, w, h, b.x - EDGE * k, b.y, w / dpr, h / dpr); } ctx.restore();
+  if (!img.brain) return; let b, a; const e = p - FLEXIBLE; if (e > -1 && e < 0) { b = glide(L.brain[TRY], L.brain.pass, onward()); a = (1 - smooth(.66, .9, e + 1)) * mix(1, .9, e + 1); } else if (e >= 0 && e < 1) { b = L.brain[PAPER]; a = smooth(.45, .9, e); } else if (p > BETTER - .5 && p < WHERE) { b = L.brain[WHERE]; a = smooth(.12, .55, p - BETTER); } else { b = track(L.brain); if (!b) return; a = b.a; }
+  if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; const q = solid ? clamp((now - solid.born) / 600) : 0; if (q < 1 && img.brain) ctx.drawImage(brainAt(b.w), b.x, b.y, b.w, b.h); if (q > 0) { ctx.globalAlpha = a * q; const k = b.w / MNI.w, w = Math.round((MNI.w + 2 * EDGE) * k * dpr), h = Math.round(b.h * dpr), fine = w * 2 <= 1700 ? 2 : 1; ctx.drawImage(solid.draw(w * fine, h * fine, turned3), 0, 0, w * fine, h * fine, b.x - EDGE * k, b.y, w / dpr, h / dpr); } ctx.restore();
 }
 function drawSites() {   // the same 272 dots carry through the accuracy plot, the brain and the slow-to-fast plot
+  let front = null;
   if (!sites || p < RECORD - .54 || (p > WHERE + .5 && p < SWAP - .45 && !L.brain[FIELD]) || (p > SWAP + .45 && p < FLEXIBLE - .72)) return; const i = Math.floor(p), t = p - i, big = phone ? 3.2 : clamp(W / zoom / 270, 4, 5.4), Rb = phone ? 1.5 : 2.4, Rf = phone ? 3 : 4.6; ctx.save();
   for (const n of order272) {
     let x, y, r, a = 1, c = sites.color[n], rim = sites.rim[n]; const has = sites.rate[n] != null;
     if (p <= CONTEXT || (p < BETTER && pulse?.[n] >= 0 && p - CONTEXT < .62 + .2 * n / 272)) {   // on the recorded brain, then as the network's prediction
       const b = track(L.brain), j = pulse ? pulse[n] : -1, go = clamp(p - RECORD), link = net?.meta.traceSites.includes(n), away = p > CONTEXT ? ease(clamp((p - CONTEXT - .06 - .1 * n / 272) / .46)) : 0, B = p > CONTEXT ? L.brain[CONTEXT] : b; if (!B) continue; [x, y] = siteXY(B, n); rim = null;
       if (j < 0) { a = (B.a ?? 1) * (1 - smooth(0, .45, go)) * .5; r = phone ? 1.4 : 2; c = INK; if (a <= .01) continue; }
-      else { const k = withContext(), v = go > .3 ? net.site(j, netTime(), k) * smooth(.3, .8, go) * (1 - away) : 0, tone = blend(BLUE, PURPLE, k), u = L.net.u / Math.max(1, 1 + (zoom - 1) * .7); a = (p > CONTEXT ? 1 : B.a ?? 1); r = mix(mix(link ? (phone ? 2.6 : 4.2) : phone ? 1.4 : 2, (2.2 + 6 * v) * u, smooth(.2, .7, go)), Rb, away); c = blend(blend(INK, blend(blend('#ffffff', tone, .4), tone, v), smooth(.1, .6, go)), toned(n), away); if (go < .3 && !link) a *= .5 + .5 * go / .3; rim = go > .3 && !away ? '#ffffff' : null; if (away && swarm()) { const [X, Y] = siteAt(n, growth()); x = mix(x, X, away); y = mix(y, Y, away); r = mix(r, swarmed.r / (1 + (zoom - 1) * .7), away); } }
+      else { const k = withContext(), v = go > .3 ? predicted(j, k) * smooth(.3, .8, go) * (1 - away) : 0, tone = blend(BLUE, PURPLE, k), u = L.net.u / Math.max(1, 1 + (zoom - 1) * .7); a = (p > CONTEXT ? 1 : B.a ?? 1); r = mix(mix(link ? (phone ? 2.6 : 4.2) : phone ? 1.4 : 2, (2.2 + 6 * v) * u, smooth(.2, .7, go)), Rb, away); c = blend(blend(INK, blend(blend('#ffffff', tone, .4), tone, v), smooth(.1, .6, go)), toned(n), away); if (go < .3 && !link) a *= .5 + .5 * go / .3; rim = go > .3 && !away ? '#ffffff' : null; if (away && swarm()) { const [X, Y] = siteAt(n, growth()); x = mix(x, X, away); y = mix(y, Y, away); r = mix(r, swarmed.r / (1 + (zoom - 1) * .7), away); } }
     }
     else if (p <= BETTER) { if (!swarm()) continue; [x, y] = siteAt(n, growth()); a = p === BETTER ? 1 : smooth(.42, .7, p - CONTEXT); r = swarmed.r / (1 + (zoom - 1) * .7); c = toned(n); rim = null; }
     else if (p < WHERE) { const s = ease(clamp((t - .1 - .26 * sites.near[n]) / .62)), A = siteAt(n, 1), B = siteXY(L.brain[WHERE], n), C = swarm().at[n].up ? PURPLE : '#8b8791'; x = mix(A[0], B[0], s); y = mix(A[1], B[1], s); r = mix(swarmed.r / (1 + (zoom - 1) * .7), big, s); const w = smooth(0, .5, spread() - sites.far[n]); c = blend(C, blend(UNLIT, c, w), s); rim = s > .5 ? (w > .5 ? rim : '#ffffff') : null; }
     else if (p <= WHERE) { const s = smooth(0, .5, spread() - sites.far[n]); [x, y] = siteXY(L.brain[WHERE], n); r = big * (1 + .5 * Math.sin(Math.PI * s)); c = blend(UNLIT, c, s); rim = s > .5 ? rim : '#ffffff'; }
     else if (p < FIELD) { const b = track(L.brain) || L.brain[WHERE], s = L.brain[FIELD] ? travel(t) : 0; [x, y] = siteXY(b, n); r = mix(big, 2.2, s); a = (b.a ?? 1) * mix(1, .55, s); }
     else if (p < SWAP + .5) { const b = track(L.brain); if (!b) continue; [x, y] = siteXY(b, n); r = phone ? 1.4 : 2.2; a = (b.a ?? 1) * .55; }
-    else if (p <= FLEXIBLE) { const u = p === FLEXIBLE ? 1 : t, s = ease(clamp((u - .54 - .12 * sites.near[n]) / .34)), A = siteXY(L.brain.pass, n); r = Rf; a = smooth(.3, .5, u); if (has) { const B = scatterXY(n); x = mix(A[0], B[0], s); y = mix(A[1], B[1], s); } else { [x, y] = A; a *= 1 - smooth(.52, .66, u); } }
+    else if (p <= FLEXIBLE) { const u = p === FLEXIBLE ? 1 : t, s = ease(clamp((u - .54 - .12 * sites.near[n]) / .34)), A = siteXY(u < 1 ? glide(L.brain[TRY], L.brain.pass, onward()) : L.brain.pass, n); r = Rf; a = smooth(.3, .5, u); if (has) { const B = scatterXY(n); x = mix(A[0], B[0], s); y = mix(A[1], B[1], s); } else { [x, y] = A; a *= 1 - smooth(.52, .66, u); } }
     else { const s = p === PAPER ? 1 : ease(clamp((t - .12 - .2 * sites.near[n]) / .66)), B = siteXY(L.brain[PAPER], n), A = has ? scatterXY(n) : B; x = mix(A[0], B[0], s); y = mix(A[1], B[1], s); r = mix(Rf, phone ? 2 : 3.4, s) * (1 + .75 * passing(sites.far[n])); if (!has) a = s; }
-    if (a <= .01) continue; if (card && pulse?.[n] >= 0 && p > RECORD + .46 && p <= CONTEXT) { const R = r * (1 + (zoom - 1) * .7); card.dot(x, y, R + (rim ? 1 : 0), '#ffffff', a); card.dot(x, y, R, c, a); continue; }
+    if (a <= .01) continue; if (pulse?.[n] === mine && p > RECORD + .6 && p < CONTEXT - .75) { front = [x, y, r, c, a]; continue; } if (card && pulse?.[n] >= 0 && p > RECORD + .46 && p <= CONTEXT) { const R = r * (1 + (zoom - 1) * .7); card.dot(x, y, R + (rim ? 1 : 0), '#ffffff', a); card.dot(x, y, R, c, a); continue; }
     ctx.globalAlpha = a; dot(x, y, r, c, rim, phone ? .6 : .8);
-  } ctx.restore();
+  }
+  if (front) {   // the ringed site, and the line that joins it to its curve, lie in front of the others
+    const [x, y, r, c, a] = front, k = 1 + (zoom - 1) * .7, R = r * k, own = besideNet(), ring = (L.small ? 1.3 : 2) * k, put_ = (q, color, w) => { if (w <= .01) return; if (card) card.dot(x, y, q, color, w); else { ctx.globalAlpha = w; dot(x, y, q / k, color); } }; if (!L.small && own > .01) { const b = L.net.reply, X = b.x - 1, Y = b.y + b.h, d = Math.min(24 * zoom, (Y - y) * .25), n = card ? 330 : 40, P = []; for (let i = 0; i <= n; i++) { const q = i / n, w = 1 - q, m = (y + Y - d) / 2; P.push([(w ** 3 + 3 * w * w * q) * x + (3 * w * q * q + q ** 3) * (X - d), w ** 3 * y + (3 * w * w * q + 3 * w * q * q) * m + q ** 3 * (Y - d)]); } for (let i = 1; i <= n / 6; i++) { const q = i / (n / 6) * Math.PI / 2; P.push([X - d * Math.cos(q), Y - d + d * Math.sin(q)]); } if (card) { for (const [px, py] of P) card.dot(px, py, 1.5 * k, '#ffffff', a * own * .5); for (const [px, py] of P) card.dot(px, py, .72 * k, INK, a * own); } else { ctx.globalAlpha = a * own; line(P, 'rgba(255,255,255,.9)', 4); line(P, INK, 1.3); } }
+    put_(R + 2 * ring + 1.2, '#ffffff', a * own); put_(R + 2 * ring, INK, a * own); put_(R + ring, '#ffffff', a); put_(R, c, a); }
+  ctx.restore();
 }
 // The sites light up outward from primary auditory cortex. The two numbers are the nearest and farthest fifths of the superior temporal gyrus in Fig. 2B.
 const ripple = () => reduced.matches ? -1 : (reading[PAPER] - .7) * 2.1, passing = d => { const q = ripple() - d; return q > 0 && q < 1.1 ? Math.sin(Math.PI * q / 1.1) : 0; };   // the same wave on the last slide
@@ -532,8 +609,8 @@ function drawFour() {
 }
 // Groups that sit in one place keep the ring that their picture pointed to. Being spoken to and idling are spread out, so their names stand in the middle of their seconds, without a ring.
 const BESIDE = { rest: [0, -.052, 'center'], phone: [.026, 0, 'left'], task: [0, .05, 'center'] }, AMID = { spoken: [.6, .61], unattended: [.8, .33] };
-function landmarks(m, a) {
-  if (a <= .01) return; for (const k of WHO) { const [u, v] = AMID[k] || GATHERS[k], [dx, dy, align] = BESIDE[k] || [0, 0, 'center'], x = m.x + u * m.w, y = m.y + v * m.h; ctx.save(); ctx.globalAlpha *= a * mix(.2, 1, (dimmed[k].v - .42) / .58); if (BESIDE[k]) { dot(x, y, phone ? 5 : 7, 'rgba(255,255,255,.9)'); dot(x, y, phone ? 3 : 4.6, '#fff', DARK[k], 2); } text(phone ? TINY[k] : SHORT[k], x + dx * m.w, y + dy * m.h, { color: DARK[k], weight: 640, halo: true, align, size: phone ? 11 : 15 }); ctx.restore(); }
+function landmarks(m, a, tiled_ = false) {
+  if (a <= .01) return; for (const k of WHO) { const [u, v] = AMID[k] || GATHERS[k], [dx, dy, align] = BESIDE[k] || [0, 0, 'center'], x = m.x + u * m.w, y = m.y + v * m.h; ctx.save(); ctx.globalAlpha *= a * mix(.2, 1, (dimmed[k].v - .42) / .58); if (tiled_) { const [X, Y] = ON_TILES[k]; text(phone ? TINY[k] : SHORT[k], m.x + X * m.w, m.y + Y * m.h, { color: blend(DARK[k], INK, .45), weight: 660, halo: true, align: 'center', size: phone ? 11 : 15 }); ctx.restore(); continue; } if (BESIDE[k]) { dot(x, y, phone ? 5 : 7, 'rgba(255,255,255,.9)'); dot(x, y, phone ? 3 : 4.6, '#fff', DARK[k], 2); } text(phone ? TINY[k] : SHORT[k], x + dx * m.w, y + dy * m.h, { color: DARK[k], weight: 640, halo: true, align, size: phone ? 11 : 15 }); ctx.restore(); }
 }
 // The five situations in order, from lower to higher than when the participant is idle (Fig. 4D). They re-sort from one aspect to the next.
 const ENDS = { gain: ['weaker', 'stronger'], rate: ['slower', 'faster'], freq: ['lower', 'higher'], shape: ['usual pattern', 'unusual pattern'] };
@@ -580,7 +657,7 @@ function portrait(i, w, layer = -1) {   // all of a map, or one layer of it: eve
   if (portraits.size > 70) portraits.clear(); portraits.set(id, c); return c;
 }
 function drawPeople() {
-  const a = p < PEOPLE ? smooth(-.4, -.05, p - PEOPLE) : at(PEOPLE); if (a <= 0 || !people) return; ctx.save(); L.slots.forEach((s, i) => { ctx.globalAlpha = a; text((phone || squat ? '' : 'participant ') + (i + 1), s.x + s.w / 2, s.y - (phone ? 7 : 9 * zoom), { align: 'center', weight: 600, color: INK, size: phone ? 12 : 15 }); ctx.globalAlpha = p < PEOPLE ? (i === 1 ? smooth(-.2, -.09, p - PEOPLE) : smooth(-.34 + .03 * i, -.1 + .02 * i, p - PEOPLE)) : a; if (i === 1 || reduced.matches) return ctx.drawImage(portrait(i, s.w), s.x, s.y, s.w, s.h);
+  const a = p < PEOPLE ? smooth(-.4, -.05, p - PEOPLE) : at(PEOPLE); if (a <= 0 || !people) return; ctx.save(); L.slots.forEach((s, i) => { ctx.globalAlpha = a; text((phone || squat ? '' : 'participant ') + (i + 1), s.x + s.w / 2, s.y - (phone ? 7 : 9 * zoom), { align: 'center', weight: 600, color: INK, size: phone ? 12 : 15 }); ctx.globalAlpha = p > PEOPLE && i === 1 ? 1 - smooth(0, .07, p - PEOPLE) : p < PEOPLE ? (i === 1 ? smooth(-.2, -.09, p - PEOPLE) : smooth(-.34 + .03 * i, -.1 + .02 * i, p - PEOPLE)) : a; if (i === 1 || reduced.matches) return ctx.drawImage(portrait(i, s.w), s.x, s.y, s.w, s.h);
     const base = ctx.globalAlpha, t = clockOf(PEOPLE) || -1; for (let k = 0; k < 5; k++) { ctx.globalAlpha = base * (k ? smooth(.5 + .75 * (k - 1), 1.1 + .75 * (k - 1), t) : 1); if (ctx.globalAlpha > .01) ctx.drawImage(portrait(i, s.w, k), s.x, s.y, s.w, s.h); } }); ctx.globalAlpha = a;
   ctx.restore();
 }
@@ -595,24 +672,70 @@ function drawFlexible() {
   const g = smooth(.3, 1.9, clockOf(FLEXIBLE)), M = middle(), X = r => b.x + Math.log(r / .6) / Math.log(6.2 / .6) * b.w, Y = v => b.y + b.h * (1 - v / 1.25); if (g > 0) { ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y - 10, b.w * g, b.h + 20); ctx.clip(); const P = M.map(q => [X(q[0]), Y(q[1])]); ctx.beginPath(); ctx.moveTo(...P[0]); for (let i = 1; i < P.length - 1; i++) ctx.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2); ctx.lineTo(...P.at(-1)); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; for (const [c, q] of [['rgba(255,255,255,.8)', 7], [PURPLE, 4]]) { ctx.strokeStyle = c; ctx.lineWidth = q * zoom; ctx.stroke(); } ctx.restore(); } ctx.restore();
 }
 
+/* ---------- The reader's own context and sound ---------- */
+const ON_TILES = { unattended: [.8, .345], spoken: [.6, .855], task: [.15, .845], phone: [.485, .5], rest: [.515, .245] };
+const LATER = '#8b8791', follow = (a, b, k) => { if (!a || a.length !== b.length) return Float32Array.from(b); let far = 0; for (let i = 0; i < a.length; i++) { const d = b[i] - a[i]; a[i] += d * k; if (Math.abs(d) > far) far = Math.abs(d); } if (far > .004 && k < 1) moving = true; return a; };
+const patch = (m, k, color, w) => { const [u, v] = trial.corner(k), s = m.w / trial.data.n, q = s + (L.small || squat ? 3 : 5 * zoom), x = m.x + u * m.w + s / 2 - q / 2, y = m.y + v * m.h + s / 2 - q / 2; ctx.lineJoin = 'miter'; ctx.strokeStyle = '#fff'; ctx.lineWidth = w + 3; ctx.strokeRect(x, y, q, q); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.strokeRect(x, y, q, q); return [x + q / 2, y + q / 2]; };
+let pictured = { key: '' }; function soundPicture() {   // the sound above the response, on the same clock
+  const own = tried.sound === 'mic' ? trial.own : null, n = own ? own.pictures.length : 0, key = tried.sound + (own ? n - n % 3 : ''); if (pictured.key === key) return pictured; const src = own ? { frames: Math.max(8, n - n % 3), fps: 30, get: (f, b) => own.pictures[f]?.[b] || 0 } : listener.picture(tried.sound); if (!src) return null;
+  const N = src.frames, raw = new Float32Array(N * 25), w = own ? [.03, .1, .22, .3, .22, .1, .03] : [0, .06, .24, .4, .24, .06, 0], across_ = [.07, .24, .38, .24, .07]; for (let f = 0; f < N; f++) for (let b = 0; b < 25; b++) { let v = 0; for (let d = -3; d <= 3; d++) { const q = clamp(f + d, 0, N - 1); for (let e = -2; e <= 2; e++) v += w[d + 3] * across_[e + 2] * src.get(q, clamp(b + e, 0, 24)); } raw[f * 25 + b] = v; }
+  return pictured = { key, seconds: N / src.fps, map: resample(raw, N, 25, Math.min(260, N * (own ? 1 : 2)), 46) };
+}
+const SPAN_ = 5.5;   // seconds across the two pictures
+// The map as squares. Each takes the color of what the participant did most in it, and is grayer where that was a smaller part of the time.
+let tiles_ = null; function tiles(m) {
+  const D = trial.data, size = Math.round(m.w * dpr), id = size + '|' + D.cells.length; if (tiles_?.id === id) return tiles_.c; const c = Object.assign(document.createElement('canvas'), { width: size, height: size }), g = c.getContext('2d'), q = size / D.n, gap = Math.max(1, .09 * q), count = D.cells.map(() => [0, 0, 0, 0, 0, 0]);
+  for (let i = 0; i < day.x.length; i++) { const k = D.where[Math.min(D.n - 1, Math.floor(day.y[i] * D.n)) * D.n + Math.min(D.n - 1, Math.floor(day.x[i] * D.n))]; if (k >= 0) count[k][day.label[i]]++; }
+  const g_ = []; D.cells.forEach((cell_, k) => { const all = count[k].reduce((a, b) => a + b, 0), five = count[k].slice(0, 5), b = five.indexOf(Math.max(...five)), share = five[b] / all; g.fillStyle = blend('#dcd8df', HUE[BEHAVIORS[b]], smooth(-.12, .42, share)); g_[k] = g.fillStyle; g.beginPath(); g.roundRect((cell_ % D.n) * q + gap / 2, Math.floor(cell_ / D.n) * q + gap / 2, q - gap, q - gap, q * .16); g.fill(); }); tiles_ = { id, c, colors: D.cells.map((_, k) => g_[k]) }; return c;
+}
+const tiled = () => p < TRY ? 0 : p > TRY ? 1 : reduced.matches ? 1 : smooth(.1, .9, clockOf(TRY));   // the dots gather into squares
+function drawTry() {
+  const a = p < TRY ? smooth(.55, .95, p - PEOPLE) : 1 - smooth(.02, .22, p - TRY); if (a <= 0 || !trial.data || !net) return; const m = L.map[TRY], { strip: S, curve: R } = L.try, B = L.brain[TRY], k = square(), D = trial.data, X = t => S.x + t / SPAN_ * S.w, z = zoom, size = L.small ? 11 : 14, dt = Math.min(.1, (now - last) / 1000), quick = reduced.matches ? 1 : 1 - Math.exp(-dt * 9);
+  ctx.save(); ctx.globalAlpha = a * tiled(); if (ctx.globalAlpha > .01 && day) ctx.drawImage(tiles(m), m.x, m.y, m.w, m.h); ctx.globalAlpha = a; landmarks(m, 1, tiled() > .5); const ghost = tried.over >= 0 && tried.over !== tried.k ? tried.k : tried.old; if (ghost >= 0 && ghost !== k) patch(m, ghost, LATER, 1.8); if (k >= 0) patch(m, k, PURPLE, 2.6); text('context', m.x, m.y - (L.small ? 8 : 13 * z), { color: ORANGE, weight: 600, size: L.small ? 12 : 15.5 });
+  // the sound
+  const P = soundPicture(); text(CALLED[tried.sound], S.x, S.y - (L.small ? 8 : 13 * z), { color: BLUE, weight: 600, size: L.small ? 12 : 15.5 }); line([[S.x, S.y + S.h], [S.x + S.w, S.y + S.h]], '#cfdee9', 1.2); if (P) { ctx.save(); ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip(); ctx.drawImage(stamp('try ' + P.key, P.map, P.seconds / SPAN_ * S.w, S.h, { up: BLUE, down: null, levels: SOUND, lines: .6 }), S.x, S.y, P.seconds / SPAN_ * S.w, S.h); ctx.restore(); }
+  // the response to it at the ringed site, here and in the square before
+  const here = trial.response(tried.sound, k), then = ghost >= 0 && ghost !== k ? trial.response(tried.sound, ghost) : null, y = R.y + R.h, Y = v => y - clamp(v / 1.45) * R.h; if (here) { tried.now = follow(tried.now, here.v, tried.sound === 'mic' && trial.mic ? 1 : quick); tried.fps = here.fps; tried.frames = here.frames; } if (then) tried.before = follow(tried.before, then.v, quick); tried.seen = soft(tried.seen, then ? 1 : 0, 6); tried.sure = soft(tried.sure, tried.sound === 'mic' && trial.waiting(k) ? .3 : 1, 9);
+  const read = (v, t, j) => { const f = clamp(t * tried.fps, 0, tried.frames - 1), i = Math.floor(f), n = Math.min(tried.frames - 1, i + 1); return mix(v[i * 45 + j], v[n * 45 + j], f - i); }, trace_ = (v, end) => { const Q = []; for (let i = 0; i <= 150; i++) { const t = i / 150 * SPAN_; if (t > end) break; Q.push([X(t), Y(read(v, t, tried.site))]); } return Q; };
+  text('predicted response', R.x, R.y - (L.small ? 7 : 13 * z), { color: PURPLE, weight: 600, size: L.small ? 12 : 15.5 }); line([[R.x, y], [R.x + R.w, y]], '#e2dbe7', 1.2);
+  if (tried.now) {
+    const end = tried.playing || trial.mic ? tried.t : Math.min(SPAN_, tried.frames / tried.fps); if (tried.before && tried.seen > .01 && tried.before.length === tried.now.length) { ctx.save(); ctx.globalAlpha *= tried.seen; line(trace_(tried.before, tried.frames / tried.fps), LATER, L.small ? 1.5 : 2); ctx.restore(); } const Q = trace_(tried.now, end); ctx.globalAlpha = a * tried.sure; if (Q.length > 1) { filled(Q, y, PURPLE, .15); line(Q, PURPLE, L.small ? 1.8 : 2.8); } ctx.globalAlpha = a;
+    const x = X(tried.t), word = L.small ? 104 : 138 * z; for (const [y0, y1] of x < R.x + word ? [[S.y, S.y + S.h + 3], [R.y, y + 4]] : [[S.y, y + 4]]) { line([[x, y0], [x, y1]], 'rgba(255,255,255,.85)', 4); line([[x, y0], [x, y1]], INK, 1.3); }
+    const badge = (v, k_, color, alpha) => { const q = L.small ? 7 : 11 * z, Yv = Y(v); ctx.save(); ctx.globalAlpha *= alpha; ctx.lineJoin = 'miter'; ctx.fillStyle = tiles_?.colors[k_] || '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = L.small ? 4 : 5.5; ctx.strokeRect(x - q / 2, Yv - q / 2, q, q); ctx.fillRect(x - q / 2, Yv - q / 2, q, q); ctx.strokeStyle = color; ctx.lineWidth = L.small ? 1.5 : 2.2; ctx.strokeRect(x - q / 2, Yv - q / 2, q, q); ctx.restore(); };   // the square a curve belongs to
+    if (tried.before && tried.seen > .01 && tried.before.length === tried.now.length && ghost >= 0) badge(read(tried.before, tried.t, tried.site), ghost, LATER, tried.seen); badge(read(tried.now, tried.t, tried.site), k, PURPLE, tried.sure);
+    if (!tried.playing && !trial.mic && !tried.chosen && touched[TRY] && !L.small) { const r = 9.5 * z, yy = S.y + S.h; dot(x, yy, r / (1 + (z - 1) * .7), '#fff', INK, 1.4); for (const d of [-1, 1]) line([[x + d * r * .22, yy - r * .32], [x + d * r * .56, yy], [x + d * r * .22, yy + r * .32]], INK, 1.5); }
+  }
+  ctx.restore();
+}
+// The 45 sites in the chosen square, at the moment under the line. The ringed one is joined to its curve.
+function drawTrySites() {
+  const a = p < TRY ? smooth(.6, .98, p - PEOPLE) : 1 - smooth(.06, .34, p - TRY); if (a <= 0 || !tried.now || !net || p > TRY + .4 || p < PEOPLE + .5) return; const B = p > TRY ? glide(L.brain[TRY], L.brain.pass, onward()) : L.brain[TRY], u = B.w / 330, f = clamp(tried.t * tried.fps, 0, tried.frames - 1), i = Math.floor(f), n = Math.min(tried.frames - 1, i + 1), R = L.try.curve, z = zoom; ctx.save(); let own = null; const rings = [];
+  net.meta.sites.forEach((q, j) => { const v = clamp(mix(tried.now[i * 45 + j], tried.now[n * 45 + j], f - i) / TOP), [x, y] = siteXY(B, q), r = (2.2 + 6 * v) * u, c = blend(blend('#ffffff', PURPLE, .4), PURPLE, v); if (j === tried.site) { own = [x, y, r, c]; return; } ctx.globalAlpha = a * mix(.35, 1, (tried.sure - .3) / .7); for (const [d, e] of [[r + 1, '#fff'], [r, c]]) { ctx.beginPath(); ctx.arc(x, y, d, 0, 7); ctx.fillStyle = e; ctx.fill(); } rings.push([x, y, r, j]); });
+  if (tried.before && tried.seen > .01 && tried.before.length === tried.now.length) for (const [x, y, r, j] of rings) { const w = clamp(mix(tried.before[i * 45 + j], tried.before[n * 45 + j], f - i) / TOP), q = (2.2 + 6 * w) * u; if (Math.abs(q - r) < 1.15 * u) continue; ctx.globalAlpha = a * tried.seen * smooth(1.15 * u, 1.8 * u, Math.abs(q - r)); ctx.beginPath(); ctx.arc(x, y, q, 0, 7); ctx.strokeStyle = q > r ? LATER : '#fff'; ctx.lineWidth = L.small ? 1 : 1.5 * z; ctx.stroke(); }
+  const [x, y, r, c] = own; ctx.globalAlpha = a * at(TRY); if (!L.small) { const X = R.x + R.w + 9 * z, Y = R.y + R.h, d = Math.min(24 * z, Math.abs(Y - y) * .4), P = []; for (let i = 0; i <= 40; i++) { const q = i / 40, w = 1 - q, m = (y + Y - d) / 2; P.push([(w ** 3 + 3 * w * w * q) * x + (3 * w * q * q + q ** 3) * (X + d), w ** 3 * y + (3 * w * w * q + 3 * w * q * q) * m + q ** 3 * (Y - d)]); } for (let i = 1; i <= 8; i++) { const q = i / 8 * Math.PI / 2; P.push([X + d * Math.cos(q), Y - d + d * Math.sin(q)]); } line(P, 'rgba(255,255,255,.9)', 4); line(P, INK, 1.3); dot(X + 2, Y, 3.2, INK, '#fff', 1); }
+  const ring = L.small ? 1.3 : 2; for (const [d, e] of [[r + 2 * ring + 1.2, '#fff'], [r + 2 * ring, INK], [r + ring, '#fff'], [r, c]]) { ctx.beginPath(); ctx.arc(x, y, d, 0, 7); ctx.fillStyle = e; ctx.fill(); } ctx.restore();
+}
+
 /* ---------- Text and controls that live in the page ---------- */
 // What a figure shows is said once it has been shown: the panel, its closing line, and the seconds before that line appears.
-const SECONDS = { [RECORD]: .15, [NETWORK]: 1.8, [BETTER]: .2, [WHERE]: 2.6, [FIELD]: 2.6, [SWAP]: 5.6, [MAP]: 5.4, [DISTANCE]: 6.4, [FOUR]: 5.4, [FLEXIBLE]: 1.6 };
+const SECONDS = { [TRY]: 7.4, [RECORD]: .15, [NETWORK]: 1.8, [BETTER]: .2, [WHERE]: 2.6, [FIELD]: 2.6, [SWAP]: 5.6, [MAP]: 5.4, [DISTANCE]: 6.4, [FOUR]: 5.4, [FLEXIBLE]: 1.6 };
 const steps = [...panels[DAY].querySelectorAll('.step')], LATE = Object.entries(SECONDS).map(([i, t]) => [+i, panels[i].querySelector('.late'), t]).filter(q => q[1]), counter = $('count');
+let placed = ''; const besideNet = () => p > NETWORK ? 1 - smooth(.02, .2, p - NETWORK) : at(NETWORK);   // what stands under the network is gone before the network moves down
 const put = (el, on, a, top) => { el.style.opacity = a; el.style.visibility = a > .01 ? 'visible' : 'hidden'; el.inert = !on; if (top != null) el.style.top = top + 'px'; };
 function placeControls() {
   panels.forEach((s, i) => { s.style.opacity = i >= GAIN && i <= SHAPE ? aspectText(i) : at(i); const off = i !== active; if (s.inert !== off) { s.inert = off; s.setAttribute('aria-hidden', String(off)); } }); steps.forEach((e, i) => { e.style.opacity = smooth(i, i + .4, story()); });
   for (const [i, el, t0] of LATE) el.style.opacity = Math.max(smooth(t0, t0 + 1, clockOf(i)), i === RECORD || p < i ? 0 : p === i ? smooth(.4, .75, held) : 1);   // once shown by scrolling on, it stays
   if (sites && Math.abs(p - BETTER) < .6) { const n = String(improved(growth())); if (counter.textContent !== n) counter.textContent = n; }
-  const km = L.around ? at(MAP) : 0; put($('keys'), active === MAP && km > 0, km); if (km > 0) keys.forEach((k, i) => { const b = L.around[BEHAVIORS[i]]; Object.assign(k.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 24 * zoom + 'px' }); }); put($('say'), active === FIELD, at(FIELD), L.say);
+  const km = L.around ? at(MAP) : 0; put($('keys'), active === MAP && km > 0, km); if (km > 0) keys.forEach((k, i) => { const b = L.around[BEHAVIORS[i]]; Object.assign(k.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 24 * zoom + 'px' }); }); put($('say'), active === FIELD, at(FIELD), L.say); { const a = besideNet() * smooth(.5, 1.3, clockOf(NETWORK)), box_ = $('sounds'), P = $('private'); put(box_, active === NETWORK, a, L.net.row); if (a > 0) { for (const b of sounds) { if (listener.on?.name !== b.dataset.sound) continue; b.style.setProperty('--p', (100 * listener.progress).toFixed(1)); b.style.setProperty('--swell', (2 + 15 * Math.min(1, listener.level * 1.6)).toFixed(1)); } const key = [L.net.x, L.net.row, W, zoom, P.hidden, active].join(); if (key !== placed && active !== TRY) { placed = key; const wide = box_.offsetWidth, x = L.small ? (W - wide) / 2 : L.net.x - (squat ? 0 : 9.5 * zoom); box_.style.left = x + 'px'; if (!P.hidden) { P.style.left = (L.small ? (W - P.offsetWidth) / 2 : x + wide + 12 * zoom) + 'px'; P.style.top = L.net.row + (L.small ? box_.offsetHeight + 5 : squat ? 5 : 14 * zoom) + 'px'; } } } }
   const g = p < GAIN ? (L.small || squat ? at(GAIN) : smooth(FOUR + .93, GAIN, p)) : p > SHAPE ? at(SHAPE) : 1; put($('tabs'), active >= GAIN && active <= SHAPE, g, L.tabs); tabs.forEach((b, i) => active === GAIN + i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
+  { const T = L.try; put($('again'), active === TRY, p > TRY ? 1 - smooth(.02, .22, p - TRY) : at(TRY), T.row); if (at(TRY) > 0) { $('again').style.left = T.x + 'px'; for (const b of picks) { if (b.getAttribute('aria-pressed') !== 'true') continue; b.style.setProperty('--p', (100 * clamp(tried.t / Math.max(1, (trial.data?.sounds.find(q => q.name === tried.sound)?.seconds) || 5.2))).toFixed(1)); b.style.setProperty('--swell', (2 + 15 * Math.min(1, (trial.mic?.level || 0) * 1.6)).toFixed(1)); } if (active === TRY && !$('private').hidden) { const P = $('private'); P.style.left = (L.small ? (W - P.offsetWidth) / 2 : T.x + $('again').offsetWidth + 10 * zoom) + 'px'; P.style.top = T.row + (L.small ? $('again').offsetHeight + 5 : squat ? 5 : 14 * zoom) + 'px'; } } }
   const pa = at(DISTANCE), G = grown(), m = L.map[DISTANCE]; $('pins').style.visibility = pa > .01 ? 'visible' : 'hidden'; $('pins').inert = active !== DISTANCE; if (pa > .01 && moments) pins.forEach((b, i) => { const [u, v] = moments.others[i]; b.style.setProperty('--c', DARK[moments.doing[i]]); b.style.transform = `translate(${m.x + u * m.w}px,${m.y + v * m.h}px)`; b.style.opacity = pa * smooth(i + .5, i + .9, G); });
 }
 const aspectText = i => { const d = p - i; return d < 0 ? smooth(-.5, -.12, d) : 1 - smooth(.1, .46, d); };
 
 /* ---------- Pointing at one recording site shows its own number ---------- */
 let peek = -1, over_ = null, above = 0; const point = w => { if (w === over_) return; over_ = w; if (w) above = BEHAVIORS.indexOf(w); glow.to(w ? 1 : 0); dirty = true; };   // the site, and the situation, under the pointer
-const siteOn = n => active === BETTER ? swarm() && siteAt(n, growth()) : active === WHERE ? siteXY(L.brain[WHERE], n) : sites.rate[n] != null ? scatterXY(n) : null;
+const siteOn = n => active === TRY ? pulse?.[n] >= 0 ? siteXY(L.brain[TRY], n) : null : active === NETWORK ? pulse?.[n] >= 0 ? siteXY(L.brain[NETWORK], n) : null : active === BETTER ? swarm() && siteAt(n, growth()) : active === WHERE ? siteXY(L.brain[WHERE], n) : sites.rate[n] != null ? scatterXY(n) : null;
 function nearest(x, y) { let best = -1, d = (phone ? 22 : 15 * zoom) ** 2; for (let n = 0; n < 272; n++) { const q = siteOn(n); if (!q) continue; const e = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (e < d) { d = e; best = n; } } return best; }
 function drawPeek() {
   if (peek < 0 || ![BETTER, WHERE, FLEXIBLE].includes(active) || p !== active || !sites) return; const q = siteOn(peek); if (!q) return; const [x, y] = q, c = sites.context[peek], d = c - sites.sound[peek], num = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(3).slice(1);
@@ -635,31 +758,39 @@ function pointer(e, down) {
   const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let cur = '';
   if (active === FIELD && sentence) { const b = L.sound, on = inside(b, x, y, 14) || inside(L.reply, x, y, 14); if (on) { scrub = SPAN[0] + (x - b.x) / b.w * (SPAN[1] - SPAN[0]); if (playing()) audio.pause(); touched[FIELD] = true; cur = 'ew-resize'; dirty = true; } }
   else if (active === MAP && day && inside(L.map[MAP], x, y)) { near ||= gather(); const m = L.map[MAP], i = near[clamp((y - m.y) / m.h * 50 | 0, 0, 49) * 50 + clamp((x - m.x) / m.w * 50 | 0, 0, 49)]; touched[MAP] = true; if (i !== picked) pick(i, false); }
+  else if (active === NETWORK && p === active && net) {
+    const n = nearest(x, y), S = netPlace(L.net.y[0]).sound, R = L.net.reply, b = [S, R].find(q => inside(q, x, y, 12)); if (n >= 0 && inside(L.brain[NETWORK], x, y)) { cur = 'pointer'; if (pulse[n] !== mine) { mine = pulse[n]; dirty = true; } } else if (b && listener.used && !listener.active) { cur = 'ew-resize'; chosenTime = clamp((1 - (x - b.x) / b.w) * SHOWN, 0, SHOWN) + (b === R ? 4 * LAG : 0); back.to(chosenTime); quietFor = 1; dirty = true; }
+  }
+  else if (active === TRY && p === TRY && trial.data) {
+    const m = L.map[TRY], { strip: S, curve: R } = L.try, k = inside(m, x, y) ? trial.at((x - m.x) / m.w, (y - m.y) / m.h) : -1, n = nearest(x, y); if (k !== tried.over) { tried.over = trial.mic ? -1 : k; if (k < 0 && tried.sound === 'mic') trial.again(tried.k); if (k >= 0 && tried.sound === 'mic') { clearTimeout(tried.wait); tried.wait = setTimeout(() => { if (tried.over === k) trial.again(k); }, 90); } dirty = true; } if (k >= 0) { cur = 'pointer'; touched[TRY] = true; if (down) { settle(k); tried.over = -1; } }
+    else if (n >= 0 && inside(L.brain[TRY], x, y)) { cur = 'pointer'; if (pulse[n] !== tried.site) { tried.site = pulse[n]; dirty = true; } touched[TRY] = true; } else if (!tried.playing && !trial.mic && (inside(S, x, y, 8) || inside(R, x, y, 8))) { cur = 'ew-resize'; touched[TRY] = tried.chosen = true; tried.t = clamp((x - S.x) / S.w * SPAN_, 0, lengthOf()); dirty = true; }
+  }
   else if ([BETTER, WHERE, FLEXIBLE].includes(active) && p === active && sites) { const n = nearest(x, y); if (n !== peek) { peek = n; dirty = true; } if (n >= 0) cur = 'pointer'; }
   else if (active >= GAIN && active <= FREQ && L.order) { const o = L.order, k = ASPECTS[active - GAIN], m = L.map[GAIN], here = inside(m, x, y) && day ? (near ||= gather())[clamp((y - m.y) / m.h * 50 | 0, 0, 49) * 50 + clamp((x - m.x) / m.w * 50 | 0, 0, 49)] : -1, w = fig4 && (here >= 0 ? BEHAVIORS[here] : WHO.find(q => inside(box(o.x, o.y + rankOf(k, q) * o.pitch, o.w, o.pitch), x, y))) || null; if (w) touched[active] = true; if (touched[active]) point(w); if (w) cur = 'pointer'; }
   else if (active === SWAP) watched.forEach((q, i) => q.to(+[L.clouds[i], ...L.rowsOf.map(r => i ? r.B : r.A)].some(b => inside(b, x, y, 6))));   // pointing at one context sets the other back
   else if (active === MAP && picked !== kept && touched[MAP]) pick(kept); else if (active === DISTANCE && inside(L.dose, x, y, 26)) { cur = 'pointer'; if (down) setStep(clamp(Math.round((x - L.dose.x) / L.dose.w * 4.7 - .35), 0, 4), true); } canvas.style.cursor = cur;
 }
 function gather() { const c = [...Array(2500)].map(() => [0, 0, 0, 0, 0, 0]); for (let i = 0; i < day.x.length; i++) c[Math.min(49, day.y[i] * 50 | 0) * 50 + Math.min(49, day.x[i] * 50 | 0)][day.label[i]]++; return c.map(q => { const n = q.reduce((a, b) => a + b, 0), named = q.slice(0, 5), k = named.indexOf(Math.max(...named)); return n > 2 && named[k] / n > .28 ? k : -1; }); }
-canvas.addEventListener('pointermove', e => pointer(e)); canvas.addEventListener('pointerdown', e => pointer(e, true)); let lift = 0; canvas.addEventListener('pointerdown', () => clearTimeout(lift)); canvas.addEventListener('pointerleave', e => { if (peek >= 0 || over_) { peek = -1; point(null); dirty = true; } if (active !== MAP || !touched[MAP]) return; if (e.pointerType === 'mouse') pick(kept); else lift = setTimeout(() => { if (active === MAP) pick(kept); }, 1900); });
+canvas.addEventListener('pointermove', e => pointer(e)); canvas.addEventListener('pointerdown', e => pointer(e, true)); let lift = 0; canvas.addEventListener('pointerdown', () => clearTimeout(lift)); canvas.addEventListener('pointerleave', e => { if (tried.over >= 0) { tried.over = -1; dirty = true; } if (peek >= 0 || over_) { peek = -1; point(null); dirty = true; } if (active !== MAP || !touched[MAP]) return; if (e.pointerType === 'mouse') pick(kept); else lift = setTimeout(() => { if (active === MAP) pick(kept); }, 1900); });
 
 /* ---------- Frame loop ---------- */
 function frame(t) {
   now = t; locate(); const was = active; active = clamp(Math.round(p), 0, LAST);
   if (active !== was) { since[active] = null; peek = -1; point(null); kept = -1; if (picked >= 0) pick(-1); watched.forEach(q => q.to(0)); if (active !== FIELD) { audio.pause(); scrub = null; } [...$('dots').children].forEach((b, i) => i === active ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')); hint(); dirty = true; }
-  if (since[active] == null && Math.abs(p - active) < .02) since[active] = now - 1e3 * (!reading[active] ? 0 : active === FIELD ? 61 + whereLeft() : active === FOUR ? 58 + fourAt : reading[active]); tick(); if (day) tell(); if (p <= RECORD + .3 || p >= BETTER) begun = now; if (p <= NETWORK + .25 || p >= BETTER) shown_ = now; if (p < NETWORK + .2 || p > CONTEXT + .5) release(); sway(); if (L && (dirty || moving || busy())) { dirty = moving = false; drawn = now; play(); draw(); } last = now; requestAnimationFrame(frame);
+  listen(); tryOut((now - last) / 1000); if (since[active] == null && Math.abs(p - active) < .02) since[active] = now - 1e3 * (!reading[active] ? 0 : active === FIELD ? 61 + whereLeft() : active === FOUR ? 58 + fourAt : reading[active]); tick(); if (day) tell(); if (p <= RECORD + .3 || p >= BETTER) begun = now; if (p <= NETWORK + .25 || p >= BETTER) shown_ = now; if (p < NETWORK + .2 || p > CONTEXT + .5) release(); sway(); if (L && (dirty || moving || busy())) { dirty = moving = false; drawn = now; play(); draw(); } last = now; requestAnimationFrame(frame);
 }
 // How long each panel keeps moving after the reader arrives, in seconds.
 const MOVES = { [RECORD]: 7.6, [BETTER]: 4.6, [WHERE]: 5, [FIELD]: 1e9, [SWAP]: 9, [MAP]: 7.5, [DISTANCE]: 9, [FOUR]: 1e9, [GAIN]: 7.2, [RATE]: 7.2, [FREQ]: 7.2, [SHAPE]: 3, [PEOPLE]: 4.2, [FLEXIBLE]: 4, [PAPER]: 5 };
 let lastP = -1, lastHeld = -1, drawn = 0;
 function busy() {
-  const scrolled = p !== lastP || held !== lastHeld; lastP = p; lastHeld = held; if (scrolled || playing()) return true; if (reduced.matches) return false; if (sways() && now - drawn > 30) return true;   // thirty pictures a second are enough for a slow turn
+  const scrolled = p !== lastP || held !== lastHeld; lastP = p; lastHeld = held; if (scrolled || playing() || (active === NETWORK && listener.active)) return true; if (reduced.matches) return false; if (sways() && now - drawn > 30) return true;   // thirty pictures a second are enough for a slow turn
   if (active === FOUR && since[FOUR] != null) { const t = arrived(FOUR) % 11.6; return t < 6.8 || (t > 9.1 && t < 10.5); }   // it rests between changes
+  if (active === TRY && (tried.playing || trial.mic || trial.asking || !touched[TRY])) return true;
   return (active === DAY && (!passed || story() < 4.2)) || (p > RECORD + .3 && p < BETTER) || arrived(active) < (MOVES[active] || 0) || (!touched[active] && [MAP, DISTANCE].includes(active));
 }
 function draw() {
-  if (dots) dots.draw(dayState(), W, H, dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); ctx.globalAlpha = 1;
-  drawClock(); drawTrio(); drawRecording(); drawBrain(); drawLinks(); drawNetwork(); drawBetter(); drawSites(); drawFlexible(); drawWhere(); drawLast(); drawField(); drawListener(); drawOpening(); drawSwap(); drawPair(); drawAround(); drawDistance(); drawFour(); drawAspects(); drawPeople(); drawPeek(); card?.flush(dpr); placeControls();
+  live.step(); back.step(); heardNow = nowHeard(); if (dots) dots.draw(dayState(), W, H, dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); ctx.globalAlpha = 1;
+  drawClock(); drawTrio(); drawRecording(); drawBrain(); drawLinks(); drawNetwork(); drawBetter(); drawSites(); drawFlexible(); drawWhere(); drawLast(); drawField(); drawListener(); drawOpening(); drawSwap(); drawPair(); drawAround(); drawDistance(); drawFour(); drawAspects(); drawPeople(); drawTry(); drawTrySites(); drawPeek(); card?.flush(dpr); placeControls();
 }
 
 /* ---------- Navigation ---------- */
@@ -672,4 +803,4 @@ addEventListener('scroll', () => { dirty = true; }, { passive: true }); addEvent
 
 layout(); setStep(0); load(); requestAnimationFrame(frame); document.fonts.ready.then(layout); Promise.all(['16px Sans', '40px Display', '30px Text'].map(f => document.fonts.load(f))).then(layout);
 const seek = (x, h = null) => { const i = Math.floor(x), f = x - i; scrollTo({ top: stage.offsetHeight * (start[i] + (h != null ? h * hold[i] : f ? hold[i] + f * move[i] : i ? Math.min(.12, hold[i] / 2) : 0)), behavior: 'instant' }); };
-window.__context = { go, seek, get state() { return { p, active, held, ready: !!(dots && fields && sites && net && swap && results && sentence && img.brain && people && img.room && img.situations && contexts && scenes && swapSound) }; } };
+window.__context = { go, seek, listener, trial, tried, view: () => ({ back: back.v, site: mine }), get state() { return { p, active, held, ready: !!(dots && fields && sites && net && swap && results && sentence && img.brain && people && img.room && img.situations && contexts && scenes && swapSound) }; } };

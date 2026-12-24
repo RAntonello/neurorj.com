@@ -6,7 +6,7 @@ const mix = (a, b, t) => a + (b - a) * t, hex = c => [1, 3, 5].map(i => parseInt
 const blend = (a, b, t) => { const A = hex(a), B = hex(b); return '#' + A.map((v, i) => Math.round(mix(v, B[i], t)).toString(16).padStart(2, '0')).join(''); };
 const packed = n => Array.from({ length: n }, (_, k) => { const r = Math.sqrt((k + .5) / n), a = k * Math.PI * (3 - Math.sqrt(5)); return [r * Math.cos(a), r * Math.sin(a)]; });   // as in a sunflower
 export const SOUND = [.14, .27, .4, .53, .66, .79, .91];
-const DISC = packed(128), CLOUD = packed(512), SECONDS = 9;   // seconds of sound in view
+const DISC = packed(128), CLOUD = packed(512); export const SECONDS = 12;   // seconds of sound in view
 export const TILT = .44, SKEW = -.4;
 
 export function createNetwork(meta, buffer, { sound: BLUE, context: ORANGE, both: PURPLE }) {
@@ -35,11 +35,11 @@ export function createNetwork(meta, buffer, { sound: BLUE, context: ORANGE, both
   const shades = new Map(), shaded = (color, v) => { const q = Math.round(v * 20), key = color + q; let c = shades.get(key); if (!c) { if (shades.size > 3000) shades.clear(); shades.set(key, c = blend(blend('#ffffff', color, .25), color, q / 20)); } return c; };
   function dots(ctx, place, size, color, r0, r1, n, card) { for (let i = 0; i < n; i++) { const v = size(i), [x, y] = place(i); if (card) { card.dot(x, y, r0 + r1 * Math.sqrt(v), shaded(color, v), ctx.globalAlpha); continue; } ctx.beginPath(); ctx.arc(x, y, r0 + r1 * Math.sqrt(v), 0, 7); ctx.fillStyle = shaded(color, v); ctx.fill(); } }
 
-  // g holds the places, k how much of the context stream is present, and sites the recording sites on the brain.
-  function draw(ctx, g, t, k, sites, dpr, lite, card) {
-    const { sound: S, R, u } = g, lag = .22, tone = blend(BLUE, PURPLE, k), disc = l => i => { const [x, y] = DISC[i]; return [g.discs[l] + x * R * TILT, g.y + y * R + x * R * TILT * SKEW]; }, act = (l, i) => mix(value('audio_h' + l, i, t - lag * (l + 1)), value('film_h' + l, i, t - lag * (l + 1)), k), more = { lite, card, width: Math.max(.5, .7 * u) };
-    const r = river(S.w, S.h, dpr), T = (t % meta.seconds + meta.seconds) % meta.seconds, x = S.x + S.w - r.long * (1 - T / ((LONG - 1) / meta.fps)); ctx.save(); ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip(); ctx.drawImage(r.c, x, S.y, r.long, S.h); const fade = ctx.createLinearGradient(S.x, 0, S.x + S.w * .3, 0); fade.addColorStop(0, '#fff'); fade.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = fade; ctx.fillRect(S.x - 1, S.y - 1, S.w * .3, S.h + 2); ctx.restore();
-    lines(ctx, i => [S.x + S.w + 2, S.y + S.h * (1 - (i + .5) / 44)], disc(0), links.sound, i => value('sound', Math.min(15, i * 16 / 44 | 0), t), BLUE, .04, .34, more);
+  // g holds the places, k how much of the context stream is present, and sites the recording sites on the brain. When the reader plays a sound, `live` holds what the network makes of it.
+  function draw(ctx, g, t, k, sites, dpr, lite, card, live) {
+    const { sound: S, R, u } = g, lag = .22, tone = blend(BLUE, PURPLE, k), disc = l => i => { const [x, y] = DISC[i]; return [g.discs[l] + x * R * TILT, g.y + y * R + x * R * TILT * SKEW]; }, m = live ? live.m : 0, own = m > 0 && live.now, alone = (l, i) => own ? m < 1 ? mix(value('audio_h' + l, i, t - lag * (l + 1)), own.layers[l][i], m) : own.layers[l][i] : value('audio_h' + l, i, t - lag * (l + 1)), act = (l, i) => k > 0 ? mix(alone(l, i), value('film_h' + l, i, t - lag * (l + 1)), k) : alone(l, i), more = { lite, card, width: Math.max(.5, .7 * u) };
+    const r = river(S.w, S.h, dpr), T = (t % meta.seconds + meta.seconds) % meta.seconds, x = S.x + S.w - r.long * (1 - T / ((LONG - 1) / meta.fps)); ctx.save(); ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip(); const full = ctx.globalAlpha; ctx.globalAlpha = full * (1 - m); if (m < 1) ctx.drawImage(r.c, x, S.y, r.long, S.h); ctx.globalAlpha = full * m; if (own) live.strip(ctx, S, dpr, SECONDS); ctx.globalAlpha = full; const fade = ctx.createLinearGradient(S.x, 0, S.x + S.w * .3, 0); fade.addColorStop(0, '#fff'); fade.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = fade; ctx.fillRect(S.x - 1, S.y - 1, S.w * .3, S.h + 2); ctx.restore();
+    lines(ctx, i => [S.x + S.w + 2, S.y + S.h * (1 - (i + .5) / 44)], disc(0), links.sound, i => mix(value('sound', Math.min(15, i * 16 / 44 | 0), t), own ? own.sound[i * 25 / 44 | 0] : 0, m), BLUE, .04, .34, more);
     lines(ctx, disc(0), disc(1), links.one, i => act(0, i), tone, .025, .24, more); lines(ctx, disc(1), disc(2), links.two, i => act(1, i), tone, .025, .26, more); lines(ctx, disc(2), j => sites[j], links.out, i => act(2, i), tone, .025, .34, more);
     if (k > .01) {
       const C = g.context, V = g.video, cloud = i => [C.x + CLOUD[i][0] * C.rx, C.y + CLOUD[i][1] * C.ry], set = g.feature; ctx.save(); ctx.globalAlpha *= k;
@@ -48,6 +48,7 @@ export function createNetwork(meta, buffer, { sound: BLUE, context: ORANGE, both
     }
     for (const l of [0, 1, 2]) dots(ctx, disc(l), i => act(l, i), tone, 1.2 * u, 4.1 * u, 128, card);
   }
-  const site = (j, t, k) => mix(value('siteSound', j, t - .88), value('siteContext', j, t - .88), k);
-  return { draw, site, meta };
+  const site = (j, t, k) => mix(value('siteSound', j, t - .88), value('siteContext', j, t - .88), k), together = Float32Array.from({ length: meta.at.siteSound[1] }, (_, a) => { let s = 0; for (let j = 0; j < meta.sites.length; j++) s += bytes[meta.at.siteSound[0] + a * meta.at.siteSound[2] + j]; return s / 255 / meta.sites.length; });
+  const mean = t => { const n = together.length, f = ((t / meta.seconds * n - .5) % n + n) % n, a = Math.floor(f); return mix(together[a], together[(a + 1) % n], f - a); };   // the average of the predicted responses
+  return { draw, site, mean, meta };
 }

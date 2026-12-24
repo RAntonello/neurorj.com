@@ -15,7 +15,7 @@ export const between = (a, b, t) => t <= 0 ? a : t >= 1 ? b : { X: a.X, Y: a.Y, 
 
 let pad = new Float32Array(0), next = new Int32Array(0);
 // Closed outlines of the region where sign * value >= level. Each cell links the edge where the region is left to the next one where it is entered.
-function trace(g, sign, level, box, path) {
+function trace(g, sign, level, box, path, speck = box.w * box.h * .0009) {
   const { X, Y, v } = g, P = X + 2, Q = Y + 2, size = P * Q; if (pad.length < size) { pad = new Float32Array(size); next = new Int32Array(size * 2); }
   pad.fill(-9, 0, size); for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) pad[(y + 1) * P + x + 1] = sign * v[y * X + x]; next.fill(-1, 0, size * 2);
   const starts = [];
@@ -26,14 +26,14 @@ function trace(g, sign, level, box, path) {
   }
   const sx = box.w / (X - 1), sy = box.h / (Y - 1), point = e => { const vertical = e >= size, o = vertical ? e - size : e, x = o % P, y = (o / P) | 0, p = pad[o], q = pad[vertical ? o + P : o + 1], t = (level - p) / (q - p); return [box.x + (x - 1 + (vertical ? 0 : t)) * sx, box.y + (y - 1 + (vertical ? t : 0)) * sy]; };
   for (const s of starts) {
-    if (next[s] < 0) continue; const ring = []; let e = s; while (e >= 0 && next[e] >= 0) { ring.push(point(e)); const n = next[e]; next[e] = -1; e = n; } if (ring.length < 4) continue; let area = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; } if (Math.abs(area) < box.w * box.h * .0009) continue;   // specks too small to mean anything
+    if (next[s] < 0) continue; const ring = []; let e = s; while (e >= 0 && next[e] >= 0) { ring.push(point(e)); const n = next[e]; next[e] = -1; e = n; } if (ring.length < 4) continue; let area = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; } if (Math.abs(area) < speck) continue;   // specks too small to mean anything
     const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; let c = m(ring.at(-1), ring[0]); path.moveTo(...c); ring.forEach((p, i) => { c = m(p, ring[(i + 1) % ring.length]); path.quadraticCurveTo(p[0], p[1], c[0], c[1]); }); path.closePath();
   }
 }
 const kept = new Map();
-export function landscape(ctx, g, box, { up = '#8442a3', down = '#47525f', a = 1, levels = LEVELS, key = null, lines = .75, dim = 1, outline = null } = {}) {
+export function landscape(ctx, g, box, { up = '#8442a3', down = '#47525f', a = 1, levels = LEVELS, key = null, lines = .75, dim = 1, outline = null, speck } = {}) {
   if (a <= .01) return; const id = key && `${key}|${box.x.toFixed(1)}|${box.y.toFixed(1)}|${box.w.toFixed(1)}|${box.h.toFixed(1)}`; let paths = id && kept.get(id);
-  if (!paths) { paths = []; for (const [sign, color] of [[1, up], [-1, down]]) if (color) levels.forEach((l, i) => { const p = new Path2D(); trace(g, sign, l, box, p); paths.push([p, color, .13 + .82 * i / (levels.length - 1)]); }); if (id) { if (kept.size > 60) kept.delete(kept.keys().next().value); kept.set(id, paths); } }
+  if (!paths) { paths = []; for (const [sign, color] of [[1, up], [-1, down]]) if (color) levels.forEach((l, i) => { const p = new Path2D(); trace(g, sign, l, box, p, speck); paths.push([p, color, .13 + .82 * i / (levels.length - 1)]); }); if (id) { if (kept.size > 60) kept.delete(kept.keys().next().value); kept.set(id, paths); } }
   ctx.save(); ctx.globalAlpha *= a; ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
   for (const [p, color, q] of paths) { if (outline) { ctx.strokeStyle = outline; ctx.lineWidth = lines; ctx.stroke(p); continue; } ctx.fillStyle = tint(color, q * dim); ctx.fill(p, 'evenodd'); if (lines) { ctx.strokeStyle = tint(color, .5 + q * .45); ctx.lineWidth = lines; ctx.stroke(p); } } ctx.restore();
 }
